@@ -18,7 +18,6 @@ from ..constants import SwErrors
 
 logger = logging.getLogger(__name__)
 
-_BOM_DIR = r"C:\Program Files\SOLIDWORKS Corp\SOLIDWORKS\lang\english"
 _BOM_TYPE = {"top": 1, "top-level": 1, "parts": 2, "parts-only": 2, "indented": 3}
 _STD_SCALES = [10, 5, 4, 3, 2, 1.5, 1, 0.75, 0.5, 1 / 3, 0.25, 0.2, 1 / 6, 0.125, 0.1, 0.0625, 0.05, 0.04, 0.02, 0.01]
 
@@ -106,7 +105,8 @@ class AssemblyDrawingOperations:
                 except Exception:
                     pass
             # ---- BOM (template's anchor = top-left of the sheet frame)
-            btmpl = os.path.join(_BOM_DIR, "bom-standard.sldbomtbt")
+            from .. import paths
+            btmpl = os.path.join(paths.lang_dir(), "bom-standard.sldbomtbt")
             frame = 0.0127          # sheet border inset (A-size template)
             tb_top = 0.060          # title block top (A-size template)
             tb_left = 0.455 * W     # title block left edge

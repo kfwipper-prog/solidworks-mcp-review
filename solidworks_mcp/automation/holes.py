@@ -34,7 +34,6 @@ _ANGLES = ("DrillAngle", "CounterSinkAngle", "NearCounterSinkAngle", "MidCounter
 _METRIC_COARSE = {"1.6": "0.35", "2": "0.4", "2.5": "0.45", "3": "0.5", "4": "0.7", "5": "0.8", "6": "1.0",
                   "8": "1.25", "10": "1.5", "12": "1.75", "14": "2.0", "16": "2.0", "20": "2.5", "24": "3.0",
                   "30": "3.5"}
-_TLB = r"C:\Program Files\SOLIDWORKS Corp\SOLIDWORKS\swconst.tlb"
 _ENUMS = None
 
 
@@ -46,7 +45,8 @@ def _enums():
     """swWzdHoleStandards_e and swWzdHoleStandardFastenerTypes_e, read from SolidWorks' own type library."""
     global _ENUMS
     if _ENUMS is None:
-        tl = pythoncom.LoadTypeLib(_TLB)
+        from .. import paths
+        tl = pythoncom.LoadTypeLib(paths.swconst_tlb())
         out = {}
         for i in range(tl.GetTypeInfoCount()):
             name = tl.GetDocumentation(i)[0]

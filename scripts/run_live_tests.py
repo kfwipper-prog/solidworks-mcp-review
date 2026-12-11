@@ -21,7 +21,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 LIVE = ROOT / "tests" / "live"
-SW_EXE = r"C:\Program Files\SOLIDWORKS Corp\SOLIDWORKS\SLDWORKS.exe"
+sys.path.insert(0, str(ROOT))
+from solidworks_mcp import paths  # noqa: E402  (SOLIDWORKS_MCP_EXE / exe_path, else the install folder)
+
+SW_EXE = paths.exe_path() or os.path.join(paths.install_dir(), "SLDWORKS.exe")
 MEM_EXIT = 3
 
 

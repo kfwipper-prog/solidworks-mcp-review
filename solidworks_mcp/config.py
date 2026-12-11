@@ -20,7 +20,9 @@ class SolidWorksConfig:
     SolidWorks MCP Configuration
     
     Attributes:
-        exe_path: Path to SLDWORKS.exe ("auto" for auto-detect)
+        exe_path: Path to SLDWORKS.exe ("auto" for auto-detect; env SOLIDWORKS_MCP_EXE)
+        install_dir, programdata_dir, lang_dir, weldment_profiles_dir, swconst_tlb: SolidWorks
+            folders ("auto" = a standard install; see paths.py for the environment variables)
         startup_timeout: Seconds to wait for SolidWorks startup
         connection_retry_interval: Seconds between connection retries
         max_retries: Maximum connection retry attempts
@@ -40,6 +42,11 @@ class SolidWorksConfig:
     part_template: str = "auto"
     assembly_template: str = "auto"
     drawing_template: str = "auto"
+    install_dir: str = "auto"
+    programdata_dir: str = "auto"
+    lang_dir: str = "auto"
+    weldment_profiles_dir: str = "auto"
+    swconst_tlb: str = "auto"
     
     # Connection settings
     startup_timeout: int = 120

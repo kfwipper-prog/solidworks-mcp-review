@@ -660,11 +660,9 @@ class ExtendedOperations:
 
     def _drawing_template(self, is_assembly: bool) -> Optional[str]:
         from ..utils import find_template
-        import glob
+        from .. import paths
         # a custom template folder (env var) first, then template folders shipped with the install
-        dirs = [d for d in [os.environ.get("SOLIDWORKS_MCP_TEMPLATE_DIR")] if d]
-        dirs += sorted(glob.glob(r"C:\Program Files\SOLIDWORKS Corp\SOLIDWORKS\*Templates*"))
-        dirs += sorted(glob.glob(r"C:\ProgramData\SolidWorks\SOLIDWORKS 20*\templates"), reverse=True)
+        dirs = paths.template_dirs()
         want = "assy" if is_assembly else "part"
         for d in dirs:
             if not os.path.isdir(d):

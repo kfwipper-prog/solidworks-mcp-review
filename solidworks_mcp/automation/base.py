@@ -208,14 +208,14 @@ class SolidWorksAutomation:
             
             # Step 2: Find SolidWorks executable
             if self._sw_exe_path is None:
-                if self._config.exe_path != "auto":
-                    self._sw_exe_path = self._config.exe_path
-                else:
-                    self._sw_exe_path = find_solidworks()
+                from .. import paths
+                # SOLIDWORKS_MCP_EXE or config exe_path (paths.py), else auto-detect
+                self._sw_exe_path = paths.exe_path() or find_solidworks()
             
             if not self._sw_exe_path or not os.path.exists(self._sw_exe_path):
                 return self._result(False,
-                    "SolidWorks not found. Set exe_path in config or install SolidWorks.",
+                    "SolidWorks not found. Set SOLIDWORKS_MCP_EXE or exe_path in config.json "
+                    "(or SOLIDWORKS_MCP_INSTALL_DIR / install_dir), or install SolidWorks.",
                     SwErrors.swSolidWorksNotFound)
             if not str(self._sw_exe_path).lower().endswith(".exe"):
                 # os.startfile would open any other file type with its default program
