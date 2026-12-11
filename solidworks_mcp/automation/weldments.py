@@ -173,10 +173,10 @@ class WeldmentOperations:
             return self._make_profile("rect", dims, label), label
         # library profile: "ansi inch/pipe" with size = configuration name
         from .. import paths
-        cand = os.path.join(paths.weldment_profiles_dir(), p.replace("/", os.sep))
+        lib = os.path.abspath(paths.weldment_profiles_dir())
+        cand = os.path.join(lib, p.replace("/", os.sep))
         if not cand.endswith(".sldlfp"):
             cand += ".sldlfp"
-        lib = os.path.abspath(_LIB_DIR)
         if os.path.commonpath([lib, os.path.abspath(cand)]) != lib:
             raise ValueError("library profile must be inside the weldment profiles folder")
         if os.path.exists(cand):

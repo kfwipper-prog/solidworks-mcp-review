@@ -170,3 +170,26 @@ def test_config_json_accepts_the_new_keys(tmp_path):
     c = SolidWorksConfig.load(str(f))
     assert c.install_dir == "D:\\SW" and c.lang_dir == "auto" and c.weldment_profiles_dir == "E:\\profiles"
     assert SolidWorksConfig().programdata_dir == "auto" and SolidWorksConfig().swconst_tlb == "auto"
+
+
+class _Weld:
+    def __init__(self):
+        from solidworks_mcp.automation.weldments import WeldmentOperations
+        self.ops = type("W", (WeldmentOperations,), {})()
+        self.ops._sw_app = type("App", (), {"GetConfigurationNames": staticmethod(lambda p: ["1 sch 40", "2 sch 40"])})()
+
+
+def test_library_profiles_come_from_the_configured_folder(monkeypatch, tmp_path):
+    lib = tmp_path / "weldment profiles"
+    (lib / "ansi inch").mkdir(parents=True)
+    (lib / "ansi inch" / "pipe.sldlfp").write_bytes(b"")
+    monkeypatch.setenv(paths.ENV["weldment_profiles_dir"], str(lib))
+    w = _Weld().ops
+    got, label = w._resolve_profile("ansi inch/pipe", "1 sch 40", "in")
+    assert got == os.path.join(str(lib), "ansi inch", "pipe.sldlfp") and label == "pipe 1 sch 40"
+    with pytest.raises(ValueError, match="sizes"):
+        w._resolve_profile("ansi inch/pipe", "9 sch 80", "in")
+    # a name that climbs out of the configured folder is refused before anything is opened
+    (tmp_path / "evil.sldlfp").write_bytes(b"")
+    with pytest.raises(ValueError, match="inside the weldment profiles folder"):
+        w._resolve_profile("../evil", "1 sch 40", "in")
