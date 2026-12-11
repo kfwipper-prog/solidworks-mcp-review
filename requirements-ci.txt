@@ -6,4 +6,5 @@ python-dotenv>=1.0.0
 numpy>=1.24
 Pillow>=10.0
 pytest>=8
+hypothesis>=6.100   # stateful guard-sequence tests (tests/offline/test_guard_sequences.py)
 ruff>=0.6

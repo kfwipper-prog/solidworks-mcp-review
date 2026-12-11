@@ -10,6 +10,7 @@ solidworks_mcp.log
 dist/
 build/
 *.egg-info/
+.hypothesis/
 
 # ---- local working files (not part of the project) ----
 captures/
