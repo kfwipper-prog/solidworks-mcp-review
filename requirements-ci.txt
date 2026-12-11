@@ -5,5 +5,6 @@ mcp>=1.0.0,<2
 python-dotenv>=1.0.0
 numpy>=1.24
 Pillow>=10.0
+ezdxf>=1.1         # check_flat_dxf (solidworks_mcp/dxfcheck.py)
 pytest>=8
 ruff>=0.6

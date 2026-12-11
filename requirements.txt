@@ -21,3 +21,6 @@ pywin32>=306
 # Images (capture_view) and drawing analysis
 numpy>=1.24
 Pillow>=10.0
+
+# Flat-pattern DXF checker (check_flat_dxf); the rest of the server runs without it
+ezdxf>=1.1

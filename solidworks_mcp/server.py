@@ -1086,6 +1086,11 @@ async def list_tools() -> list[Tool]:
             inputSchema={'type': 'object', 'properties': {'passes': {'type': 'integer'}, 'render': {'type': 'boolean'}, 'output_path': {'type': 'string'}}, 'required': []}
         ),
         Tool(
+            name='check_flat_dxf',
+            description='Check a sheet-metal flat-pattern DXF file the way a cutting shop reads it. Needs no SolidWorks. Reports whether the outline is one closed loop (and where it is open), its size, the cutouts inside it (round holes with centre and diameter, other shapes), bend lines on the bend layer and straight lines across the blank on another layer (a shop would cut them), the file units, and with expected values: wrong cutout or bend counts, missing or extra holes, a blank that is mirrored (holes only match mirrored) or turned, and a 25.4x / 10x / 1000x unit-scale mix-up. Positions are mm from the lower-left corner of the outline.',
+            inputSchema={'type': 'object', 'properties': {'filepath': {'type': 'string', 'description': 'Full path of the .dxf file.'}, 'expect': {'description': 'Optional expected values in mm: an object, its JSON text, or a .json path. Keys: width, height, cutouts, holes [{x, y, d}] from the lower-left corner, bend_lines (count), bend_layer (exact layer name; default any layer whose name contains BEND), units (mm or inch, what the file header should say), tol (default 0.1).'}, 'unit': {'type': 'string', 'enum': ['mm', 'inch'], 'description': 'How to read a file that does not say its units (default mm).'}}, 'required': ['filepath']}
+        ),
+        Tool(
             name='plan_part',
             description='Check a part spec (solidworks-mcp/part-spec@1: units, material, envelope, features with ids and tolerances) before modeling. Returns errors or the normalized spec with defaults filled in, a build order (base body, steps, pockets, holes, edge breaks last, material) with suggested tools, and the read-only checks verify_against_spec will run. Needs no SolidWorks.',
             inputSchema={'type': 'object', 'properties': {'spec': {'description': 'A part-spec@1 object, its JSON text, or a path to a .json file (docs/SPEC_SCHEMA.md)'}, 'spec_path': {'type': 'string'}}, 'required': []}
@@ -1385,6 +1390,24 @@ async def _call_tool_inner(name: str, arguments: dict) -> list[TextContent]:
 
         elif name in ['check_drawing', 'fix_drawing']:
             result = getattr(sw_automation, name)(**(arguments or {}))
+
+        elif name == "check_flat_dxf":
+            # pure file check: never touches SolidWorks
+            from .dxfcheck import check_flat_dxf
+            path = arguments.get("filepath", "")
+            rep = check_flat_dxf(path, arguments.get("expect"), arguments.get("unit"))
+            errs = [i for i in rep.get("issues", []) if i.get("severity") == "error"]
+            others = [i for i in rep.get("issues", []) if i.get("severity") != "error"]
+            if any(i["kind"] in ("cannot_read", "bad_expect") for i in errs):
+                msg = errs[0]["message"]
+                result = {"success": False, "message": msg, "error_code": int(SwErrors.swInvalidInput),
+                          "error_name": SwErrors.swInvalidInput.name, "data": rep}
+            else:
+                msg = ("DXF OK" if rep.get("ok") else f"DXF has {len(errs)} problem(s)") + \
+                    (": " + "; ".join(i["message"] for i in errs[:6]) if errs else "") + \
+                    (f" ({len(others)} note(s): " + "; ".join(i["message"] for i in others[:4]) + ")" if others else "")
+                result = {"success": True, "message": msg, "error_code": 0, "error_name": "swSuccess",
+                          "data": rep}
 
         elif name in ['plan_part', 'verify_against_spec']:
             result = getattr(sw_automation, name)(**(arguments or {}))
