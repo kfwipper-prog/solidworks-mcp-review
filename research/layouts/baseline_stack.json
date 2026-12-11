@@ -1,0 +1,373 @@
+{
+ "schema": "solidworks-mcp/layout@1",
+ "id": "baseline_stack",
+ "synthetic": true,
+ "description": "four baseline dimensions stacked 3 mm apart, their text bunched at the left: text on text and dimension lines through text",
+ "sheet": {
+  "size_mm": [
+   297.0,
+   210.0
+  ]
+ },
+ "views": [
+  {
+   "name": "Drawing View1",
+   "outline_mm": [
+    60.0,
+    70.0,
+    180.0,
+    140.0
+   ],
+   "scale": 1
+  }
+ ],
+ "geometry": {
+  "segments_mm": [
+   [
+    60.0,
+    70.0,
+    180.0,
+    70.0
+   ],
+   [
+    180.0,
+    70.0,
+    180.0,
+    140.0
+   ],
+   [
+    180.0,
+    140.0,
+    60.0,
+    140.0
+   ],
+   [
+    60.0,
+    140.0,
+    60.0,
+    70.0
+   ]
+  ],
+  "circles_mm": []
+ },
+ "items": [
+  {
+   "name": "D1@Drawing View1",
+   "view": "Drawing View1",
+   "kind": "dimension",
+   "type": 2,
+   "value_mm": 35,
+   "axis": "x",
+   "text": "35",
+   "height_mm": 3.5,
+   "position_mm": [
+    72.0,
+    149.5
+   ],
+   "boxes_mm": [
+    [
+     69.83,
+     147.75,
+     74.17,
+     151.25
+    ]
+   ],
+   "lines_mm": [
+    {
+     "role": "ext",
+     "points": [
+      60.0,
+      141.0,
+      60.0,
+      148.5
+     ]
+    },
+    {
+     "role": "ext",
+     "points": [
+      95.0,
+      141.0,
+      95.0,
+      148.5
+     ]
+    },
+    {
+     "role": "dim",
+     "points": [
+      60.0,
+      147.0,
+      95.0,
+      147.0
+     ]
+    }
+   ]
+  },
+  {
+   "name": "D2@Drawing View1",
+   "view": "Drawing View1",
+   "kind": "dimension",
+   "type": 2,
+   "value_mm": 60,
+   "axis": "x",
+   "text": "60",
+   "height_mm": 3.5,
+   "position_mm": [
+    74.0,
+    152.5
+   ],
+   "boxes_mm": [
+    [
+     71.83,
+     150.75,
+     76.17,
+     154.25
+    ]
+   ],
+   "lines_mm": [
+    {
+     "role": "ext",
+     "points": [
+      60.0,
+      141.0,
+      60.0,
+      151.5
+     ]
+    },
+    {
+     "role": "ext",
+     "points": [
+      120.0,
+      141.0,
+      120.0,
+      151.5
+     ]
+    },
+    {
+     "role": "dim",
+     "points": [
+      60.0,
+      150.0,
+      120.0,
+      150.0
+     ]
+    }
+   ]
+  },
+  {
+   "name": "D3@Drawing View1",
+   "view": "Drawing View1",
+   "kind": "dimension",
+   "type": 2,
+   "value_mm": 90,
+   "axis": "x",
+   "text": "90",
+   "height_mm": 3.5,
+   "position_mm": [
+    76.0,
+    155.5
+   ],
+   "boxes_mm": [
+    [
+     73.83,
+     153.75,
+     78.17,
+     157.25
+    ]
+   ],
+   "lines_mm": [
+    {
+     "role": "ext",
+     "points": [
+      60.0,
+      141.0,
+      60.0,
+      154.5
+     ]
+    },
+    {
+     "role": "ext",
+     "points": [
+      150.0,
+      141.0,
+      150.0,
+      154.5
+     ]
+    },
+    {
+     "role": "dim",
+     "points": [
+      60.0,
+      153.0,
+      150.0,
+      153.0
+     ]
+    }
+   ]
+  },
+  {
+   "name": "D4@Drawing View1",
+   "view": "Drawing View1",
+   "kind": "dimension",
+   "type": 2,
+   "value_mm": 120,
+   "axis": "x",
+   "text": "120",
+   "height_mm": 3.5,
+   "position_mm": [
+    78.0,
+    158.5
+   ],
+   "boxes_mm": [
+    [
+     74.745,
+     156.75,
+     81.255,
+     160.25
+    ]
+   ],
+   "lines_mm": [
+    {
+     "role": "ext",
+     "points": [
+      60.0,
+      141.0,
+      60.0,
+      157.5
+     ]
+    },
+    {
+     "role": "ext",
+     "points": [
+      180.0,
+      141.0,
+      180.0,
+      157.5
+     ]
+    },
+    {
+     "role": "dim",
+     "points": [
+      60.0,
+      156.0,
+      180.0,
+      156.0
+     ]
+    }
+   ]
+  },
+  {
+   "name": "TITLE@Sheet1",
+   "kind": "title_block",
+   "type": 0,
+   "text": "BRACKET",
+   "height_mm": 3.0,
+   "position_mm": [
+    218.51,
+    28.0
+   ],
+   "boxes_mm": [
+    [
+     212.0,
+     26.5,
+     225.02,
+     29.5
+    ]
+   ]
+  },
+  {
+   "name": "DWG NO@Sheet1",
+   "kind": "title_block",
+   "type": 0,
+   "text": "SW-0001",
+   "height_mm": 3.0,
+   "position_mm": [
+    218.51,
+    20.0
+   ],
+   "boxes_mm": [
+    [
+     212.0,
+     18.5,
+     225.02,
+     21.5
+    ]
+   ]
+  },
+  {
+   "name": "SCALE@Sheet1",
+   "kind": "title_block",
+   "type": 0,
+   "text": "SCALE 1:1",
+   "height_mm": 3.0,
+   "position_mm": [
+    220.37,
+    12.0
+   ],
+   "boxes_mm": [
+    [
+     212.0,
+     10.5,
+     228.74,
+     13.5
+    ]
+   ]
+  },
+  {
+   "name": "REV@Sheet1",
+   "kind": "title_block",
+   "type": 0,
+   "text": "REV A",
+   "height_mm": 3.0,
+   "position_mm": [
+    266.65,
+    12.0
+   ],
+   "boxes_mm": [
+    [
+     262.0,
+     10.5,
+     271.3,
+     13.5
+    ]
+   ]
+  },
+  {
+   "name": "SHEET@Sheet1",
+   "kind": "title_block",
+   "type": 0,
+   "text": "SHEET 1 OF 1",
+   "height_mm": 3.0,
+   "position_mm": [
+    273.16,
+    20.0
+   ],
+   "boxes_mm": [
+    [
+     262.0,
+     18.5,
+     284.32,
+     21.5
+    ]
+   ]
+  },
+  {
+   "name": "GeneralNote@Sheet1",
+   "kind": "title_block",
+   "type": 0,
+   "text": "UNITS: MILLIMETERS. TOLERANCES UNLESS OTHERWISE SPECIFIED: X.X ±0.1. INTERPRET DIMENSIONS AND TOLERANCES PER ASME Y14.5-2018",
+   "height_mm": 3.5,
+   "position_mm": [
+    50.0,
+    11.75
+   ],
+   "boxes_mm": [
+    [
+     10.0,
+     10.0,
+     90.0,
+     13.5
+    ]
+   ]
+  }
+ ]
+}
