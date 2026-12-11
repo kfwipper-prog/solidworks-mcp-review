@@ -111,7 +111,7 @@ def fix_loop_view(check: Dict) -> Dict:
 
 
 # ---------------------------------------------------------------- checker result state
-FINAL_ONLY_KINDS = frozenset({"text_mismatch", "unlocated_hole"})   # only run by check_drawing(final=True)
+FINAL_ONLY_KINDS = frozenset({"text_mismatch", "unlocated_hole", "chain_stackup"})   # only run by check_drawing(final=True)
 
 
 def checker_state(check) -> str:
@@ -201,11 +201,16 @@ def _close(a: float, b: float, units: str) -> bool:
     return abs(a - b) <= (0.005 if units == "mm" else 0.0002) + 1e-9
 
 
+_TYPED = ("diameter", "radius", "angle")
+
+
 def _find(dims: List[Dict], value: float, kind: str, units: str) -> List[Dict]:
     out = []
     for d in dims:
         t = d.get("kind") or d.get("type_name")
-        if t and kind in ("diameter", "radius", "angle") and t != kind:
+        # a diameter, radius or angle dimension only answers a requirement of its own kind (a 60 mm
+        # diameter is not the 60 mm width), and those kinds are only answered by their own dimensions
+        if t and (kind in _TYPED or t in _TYPED) and t != kind:
             continue
         if any(_close(v, value, units) for v in _dim_values(d, units, kind)):
             out.append(d)
@@ -261,7 +266,9 @@ def _fact_requirements(part: Part, items: Optional[Dict]) -> List[Requirement]:
             req(f"count:{d['id']}", "D18", st, f"{label} as {n}X" + (f": {why}" if why else ""))
         if d.get("basic") is not None:
             basic = [h.get("basic") for h in (hits or [])]
-            if not hits or all(b is None for b in basic):
+            if not hits:   # the dimension itself is missing: that fails the basic rule too
+                req(f"basic:{d['id']}", "G5", FAILED, f"{label}: dimension missing")
+            elif all(b is None for b in basic):
                 out.append(Requirement(id=f"basic:{d['id']}", rule="G5", track=track_of("G5"),
                                        weight=weight("error"), source="fact", status=NOT_MEASURED,
                                        detail=f"{label}: basic flag not reported"))

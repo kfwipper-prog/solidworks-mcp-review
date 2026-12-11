@@ -110,6 +110,14 @@ class SketchOperations:
             z_m = self._units.to_meters(z, unit)
             unit_str = unit or self._units.default_unit.value
             
+            # InsertSketch2 toggles: with a sketch open it would close that sketch instead (see
+            # create_sketch). Close it first.
+            try:
+                if doc.SketchManager.ActiveSketch is not None:
+                    doc.InsertSketch2(True)
+            except Exception as e:
+                logger.debug(f"active-sketch check failed: {e}")
+
             # Clear any selection
             doc.ClearSelection2(True)
             
@@ -127,6 +135,13 @@ class SketchOperations:
             
             # Insert sketch on the selected face
             doc.InsertSketch2(True)
+            try:
+                opened = doc.SketchManager.ActiveSketch is not None
+            except Exception:
+                opened = True   # can't tell; keep the old behaviour
+            if not opened:
+                return self._result(False, f"Selected a face at ({x}, {y}, {z}) {unit_str} but no sketch is open "
+                                    f"afterwards (a curved face cannot hold a sketch)", SwErrors.swSketchError)
             
             return self._result(True,
                 f"Sketch created on face at ({x}, {y}, {z}) {unit_str}",
@@ -149,6 +164,9 @@ class SketchOperations:
             if err:
                 return err
             
+            # InsertSketch2 toggles: with no sketch open it would start one on whatever is selected
+            if doc.SketchManager.ActiveSketch is None:
+                return self._result(True, "No sketch was open", SwErrors.swSuccess)
             doc.InsertSketch2(True)
             
             return self._result(True, "Exited sketch", SwErrors.swSuccess)
@@ -325,12 +343,16 @@ class SketchOperations:
             x2 = cx_m + radius_m * math.cos(end_rad)
             y2 = cy_m + radius_m * math.sin(end_rad)
             
-            # Draw arc (center, start, end, direction)
+            if radius_m <= 0:
+                return self._result(False, "radius must be greater than 0", SwErrors.swInvalidInput)
+            # Direction: +1 counter-clockwise, -1 clockwise. Sweep from start_angle to end_angle the
+            # way the angles say (90 -> 0 is a 90 deg clockwise arc, not 270 deg counter-clockwise).
+            direction = 1 if end_angle >= start_angle else -1
             arc = doc.SketchManager.CreateArc(
                 cx_m, cy_m, 0,   # Center
                 x1, y1, 0,       # Start
                 x2, y2, 0,       # End
-                1                # Direction (1 = counter-clockwise)
+                direction
             )
             
             if arc is None:

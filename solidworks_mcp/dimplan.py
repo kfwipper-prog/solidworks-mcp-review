@@ -159,25 +159,38 @@ class _Part:
         return [self.hi[i] - self.lo[i] for i in range(3)]
 
 
+_UNIT_MM = {"mm": 1.0, "cm": 10.0, "m": 1000.0, "inch": 25.4, "in": 25.4, "ft": 304.8}
+
+
+def _mm_per(unit) -> float:
+    """mm per unit of a tool's reported `unit` (the tools accept mm, cm, m, inch / in, ft)."""
+    return _UNIT_MM.get(str(unit or "mm").strip().lower(), 1.0)
+
+
+def _is_inch(unit) -> bool:
+    return str(unit or "").strip().lower() in ("inch", "in")
+
+
 def _read_envelope(p: _Part, observed):
     ap = _data(observed, "analyze_part") or {}
     mp = _data(observed, "get_mass_properties") or {}
     if ap.get("bbox_min") is not None and ap.get("bbox_max") is not None:
-        k = 25.4 if ap.get("unit") == "inch" else 1.0
-        p.unit = "inch" if ap.get("unit") == "inch" else "mm"
+        k = _mm_per(ap.get("unit"))
+        p.unit = "inch" if _is_inch(ap.get("unit")) else "mm"
         p.lo = [float(v) * k for v in ap["bbox_min"]]
         p.hi = [float(v) * k for v in ap["bbox_max"]]
         return True
     bb = mp.get("bounding_box") or {}
     if bb.get("min") is not None and bb.get("max") is not None:
-        k = 25.4 if mp.get("unit") == "inch" else 1.0
-        p.unit = "inch" if mp.get("unit") == "inch" else "mm"
+        k = _mm_per(mp.get("unit"))
+        p.unit = "inch" if _is_inch(mp.get("unit")) else "mm"
         p.lo = [float(v) * k for v in bb["min"]]
         p.hi = [float(v) * k for v in bb["max"]]
         return True
-    size = ap.get("size") or (_data(observed, "import_step") or {}).get("size_mm")
+    size, k = ap.get("size"), _mm_per(ap.get("unit"))
+    if not size:      # import_step reports size_mm: already mm whatever analyze_part's unit
+        size, k = (_data(observed, "import_step") or {}).get("size_mm"), 1.0
     if size:
-        k = 25.4 if ap.get("unit") == "inch" else 1.0
         p.lo = [0.0, 0.0, 0.0]
         p.hi = [float(v) * k for v in size]
         p.warnings.append("no bounding box position in the observations: levels measured from 0")
@@ -244,7 +257,7 @@ def _holes_from_analyze(p: _Part, ap) -> bool:
     groups = ap.get("hole_groups")
     if not groups:
         return False
-    k = 25.4 if ap.get("unit") == "inch" else 1.0
+    k = _mm_per(ap.get("unit"))
     for g in groups:
         centers = [[float(c) * k for c in cc] for cc in (g.get("centers") or [])]
         h = {"dia": float(g["diameter"]) * k, "count": int(g.get("count") or len(centers) or 1),
@@ -399,7 +412,9 @@ def _features_from_spec(p: _Part, spec):
                 fid = f["id"] if len(positions) == 1 else f"{f['id']}.{n + 1}"
                 p.features.append({"id": fid, "type": "slot", "center": c, "open_axis": ai,
                                    "size": {la: L, wa: w}, "length_axis": la, "width_axis": wa,
-                                   "width": w, "depth": f.get("depth"), "spec_id": f["id"]})
+                                   "width": w, "spec_id": f["id"],
+                                   # spec units -> mm, like pockets ("thru" means no depth callout)
+                                   "depth": None if f.get("depth") in (None, "thru") else float(f["depth"]) * k})
                 ids.append(fid)
         elif t == "pocket":
             L, W = float(f["length"]) * k, float(f["width"]) * k
@@ -487,7 +502,7 @@ def _classify(p: _Part, observed, style):
     ap = _data(observed, "analyze_part") or {}
     od = ap.get("outer_diameter")
     if od:
-        k = 25.4 if ap.get("unit") == "inch" else 1.0
+        k = _mm_per(ap.get("unit"))
         od = float(od) * k
         axis = None
         for c in p.cylinders:

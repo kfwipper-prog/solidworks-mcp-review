@@ -720,6 +720,9 @@ class ModelToolsOperations:
                     return self._result(False, f"No snapshot for {doc.GetTitle}; call snapshot_model first",
                                         SwErrors.swInvalidInput)
                 snapshot = cands[-1][:-5]
+            if os.path.basename(snapshot) != snapshot or snapshot in (".", ".."):
+                return self._result(False, f"Snapshot name '{snapshot}' must be a plain name, not a path",
+                                    SwErrors.swInvalidInput)
             p = os.path.join(_SNAP_DIR, snapshot + ".json")
             if not os.path.exists(p):  # accept the bare label given to snapshot_model
                 p = os.path.join(_SNAP_DIR, f"{stem}__{re.sub(r'[^A-Za-z0-9_-]+', '_', snapshot)}.json")

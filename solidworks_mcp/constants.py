@@ -99,7 +99,7 @@ class SwMateTypes(IntEnum):
     swMateDISTANCE = 5
     swMateANGLE = 6
     swMateLOCK = 16
-    swMateWIDTH = 18
+    swMateWIDTH = 11
 
 
 # ============================================================================

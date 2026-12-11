@@ -554,6 +554,9 @@ class FastenerOperations:
                 notes.append("SOLIDWORKS Toolbox add-in is off (Tools > Add-ins > SOLIDWORKS Toolbox Library); "
                              "used generated fasteners instead")
             src_path = None
+            if mcmaster_pn and (os.path.basename(str(mcmaster_pn)) != str(mcmaster_pn) or ".." in str(mcmaster_pn)):
+                return self._result(False, f"McMaster part number '{mcmaster_pn}' must be a plain part number",
+                                    SwErrors.swInvalidInput)
             if mcmaster_pn:
                 for ext in (".SLDPRT", ".sldprt", ".STEP", ".step", ".stp"):
                     cand = os.path.join(_ROOT, "mcmaster", mcmaster_pn + ext)

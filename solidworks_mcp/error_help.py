@@ -48,7 +48,7 @@ def _is_drawing_tool(tool: str) -> bool:
         return False
     return TOOL_GROUP.get(tool) in ("Drawing", "Check") and tool not in (
         "dfm_check", "check_printability", "compare_to_mesh", "check_fully_defined",
-        "check_interference", "check_clearance", "measure_distance")
+        "check_interference", "check_clearance", "measure_distance", "plan_part", "verify_against_spec")
 
 
 # COM HRESULTs seen from pywin32 when driving SolidWorks.

@@ -314,10 +314,15 @@ class GeometryOperations:
                 return self._result(False, "Not connected to SolidWorks", SwErrors.swUnknownError)
             imp = sw.GetImportFileData(filepath)
             errs = win32com.client.VARIANT(pythoncom.VT_BYREF | pythoncom.VT_I4, 0)
+            before = self._open_docs_or_none()
             doc = sw.LoadFile4(filepath, "r", imp if imp is not None else
                                win32com.client.VARIANT(pythoncom.VT_DISPATCH, None), errs)
             if doc is not None:
-                self._register_created(doc)       # a new, unsaved part made by this import
+                # A new, unsaved part made by this import. Only claim it when it verifiably was not open
+                # before: if LoadFile4 handed back a document that was already open, it stays the user's.
+                from ..docguard import same_instance
+                if before is not None and not any(same_instance(doc, d) for d in before):
+                    self._register_created(doc)
             if doc is None:
                 return self._result(False, f"Import failed (error {errs.value})", SwErrors.swFileLoadError
                                     if hasattr(SwErrors, "swFileLoadError") else SwErrors.swUnknownError)

@@ -761,7 +761,13 @@ class PartDrawingOperations:
         d = self._view_dir(view)
         return next((nm for nm, e in self._ORIENTS.items() if _dot(d, e) > 0.999), None)
 
-    def _pd_plan_assign(self, plan, views, view_items=None, skip_axes=None):
+    @staticmethod
+    def _pd_requirement(d):
+        # Plan IDs are assigned afresh on each sheet. Use the model-space endpoints and labels.
+        return (d["kind"], d["axis"], d.get("feature"), d.get("purpose"), d.get("from"), d.get("to"),
+                d["from_mm"], d["to_mm"], d.get("reference", False), tuple(d.get("levels") or ()))
+
+    def _pd_plan_assign(self, plan, views, view_items=None, placed=None):
         """Give each planned linear / ordinate dimension a real view, a sheet axis k and a side."""
         roles = {pv["role"]: pv for pv in plan.get("views", [])}
         vinfo = []
@@ -780,7 +786,7 @@ class PartDrawingOperations:
         for d in plan.get("dimensions", []):
             if d.get("kind") not in ("linear", "ordinate") or d.get("axis") not in ("x", "y", "z"):
                 continue
-            if skip_axes and d["axis"] in skip_axes:
+            if placed and self._pd_requirement(d) in placed and not d.get("ordinate_base"):
                 continue                   # shown on another sheet
             want = (roles.get(d.get("view")) or {}).get("looks_along", "")[-1:]
             cand = [t for t in vinfo if t[2][d["axis"]] is not None]
@@ -856,6 +862,15 @@ class PartDrawingOperations:
                     if shift > 0:
                         for d in lin:
                             d["offset_mm"] += shift
+            # ordinate numbers run out from their row into any linear rows on the same side: when
+            # the opposite side has no dimensions, the ordinates go there instead
+            opp = {"T": "B", "B": "T", "L": "R", "R": "L"}
+            for sd in "TBLR":
+                ords_ = [d for d in ds_ if d["_side"] == sd and d["kind"] == "ordinate"]
+                if ords_ and any(d["_side"] == sd and d["kind"] == "linear" for d in ds_) and \
+                        not any(d["_side"] == opp[sd] for d in ds_):
+                    for d in ords_:
+                        d["_side"] = opp[sd]
         return out
 
     @staticmethod
@@ -1049,7 +1064,7 @@ class PartDrawingOperations:
                     return L
         return None
 
-    def _pd_plan_place(self, drw, view, items, dims, unit):
+    def _pd_plan_place(self, drw, view, items, dims, unit, placed=None):
         """Place the planned dimensions of one view. Returns (names made, warnings)."""
         import re
         made, miss = [], []
@@ -1072,17 +1087,27 @@ class PartDrawingOperations:
             if d["kind"] == "ordinate":
                 ords.setdefault((d["_k"], d["_side"], d["_ax"]), []).append(d)
         for (k, sd, ax), grp in ords.items():
-            base = grp[0].get("ordinate_base")
-            want = {float(d["to_mm"]) for d in grp}
-            if base is not None:
-                want.add(float(base))
-            want = sorted(want)
-            lv = [L for L in (self._pd_plan_level(levels(k), ax, w) for w in want) if L is not None]
-            if len(lv) < 2:
-                miss.append(f"plan: ordinate row on {view.Name} found {len(lv)} of {len(want)} levels")
+            # The planner's ordinate_base is a flag. The first selected edge must be
+            # the actual datum, including when it is above some or all target levels.
+            base = float(grp[0]["from_mm"])
+            targets = sorted({float(d["to_mm"]) for d in grp} - {base})
+            want = [base, *targets]
+            lv = [self._pd_plan_level(levels(k), ax, w) for w in want]
+            if not targets:
+                continue
+            if lv[0] is None:
+                miss.append(f"plan: ordinate datum {base} mm missing on {view.Name}")
+                continue
+            available = [level for level in lv if level is not None]
+            if len(available) != len(want):
+                miss.append(f"plan: ordinate row on {view.Name} found {len(available)} of {len(want)} levels")
+            if len(available) < 2:
                 continue
             place = edge[sd] + (0.007 if sd in ("T", "R") else -0.007)
-            made += self._pd_ordinate(drw, view, lv, k, place, unit, "hi" if sd in ("T", "R") else "lo")
+            names = self._pd_ordinate(drw, view, available, k, place, unit, "hi" if sd in ("T", "R") else "lo")
+            made += names
+            if placed is not None and len(names) == len(want) == len(available):
+                placed.update(self._pd_requirement(d) for d in grp)
 
         for d in sorted((d for d in dims if d["kind"] == "linear"), key=lambda d: d["offset_mm"]):
             k, ax, sd = d["_k"], d["_ax"], d["_side"]
@@ -1094,6 +1119,7 @@ class PartDrawingOperations:
                 continue
             drw.ClearSelection2(True)
             if not (self._pd_select(drw, view, pick(a), False) and self._pd_select(drw, view, pick(b), True)):
+                drw.ClearSelection2(True)
                 miss.append(f"plan: could not select the ends of {d.get('id')}")
                 continue
             row = edge[sd] + (1 if sd in ("T", "R") else -1) * d["offset_mm"] / 1000.0
@@ -1127,6 +1153,8 @@ class PartDrawingOperations:
             ext = self._pd_plan_extent.setdefault((view.Name, sd), (1e9, -1e9))
             self._pd_plan_extent[(view.Name, sd)] = (min(ext[0], a["s"], b["s"]), max(ext[1], a["s"], b["s"]))
             made.append(dd.GetNameForSelection)
+            if placed is not None:
+                placed.add(self._pd_requirement(d))
         return made, miss
 
     @fast_call
@@ -1134,33 +1162,60 @@ class PartDrawingOperations:
         """Create a dimensioned part drawing (see _create_detailed_drawing for the options). With the
         default template, a part that doesn't fit the A sheet cleanly is redrawn on the B sheet of the
         same template family, when one exists."""
-        r = self._create_detailed_drawing(model_path, **kw)
+        created = []
+        r = self._create_detailed_drawing(model_path, _created=created, **kw)
         if not r.get("success"):
+            self._pd_discard_scratch(created, r)
             return r
-        if kw.get("template"):
-            return self._pd_maybe_split(model_path, r, kw)
-        warns = (r.get("data") or {}).get("warnings") or []
-        # a part that would need its views split on the A sheet goes to the B sheet first
-        cramped = (r.get("data") or {}).get("main_fill", 1) < 0.12 or self._pd_wants_split(r.get("data") or {}) or \
-            any("hole table" in str(w) and "no room for another column" in str(w) for w in warns)
-        if not cramped and not any(str(w).startswith("Layout did not fit cleanly") for w in warns):
-            return self._pd_maybe_split(model_path, r, kw)
-        a_tmpl = self._drawing_template(False) or ""
-        b_tmpl = a_tmpl.replace(" A SHEET ", " B SHEET ")
-        if b_tmpl == a_tmpl or not os.path.exists(b_tmpl):
-            return r
-        title = (r.get("data") or {}).get("drawing")
-        # the A-sheet drawing made just now (never saved): closed through the guard, which owns it
-        doc = next((d for d in (self._open_docs_or_none() or []) if self._get_doc_title(d) == title), None) \
-            if title else None
-        if doc is None or self._close_doc(doc, quit=True) is not None:
-            return r                     # could not close it: keep the A-sheet result rather than add a second drawing
-        r2 = self._create_detailed_drawing(model_path, template=b_tmpl, **kw)
-        if r2.get("success"):
-            (r2.setdefault("data", {}).setdefault("warnings", [])).insert(
-                0, "too big for the A sheet; drawn on the B sheet")
-            return self._pd_maybe_split(model_path, r2, kw)
-        return r2
+        data = r["data"]
+        model_path = data["model_path"]  # retries must draw the original part even if focus changes
+        if not kw.get("template"):
+            warns = data.get("warnings", [])
+            cramped = (data.get("main_fill", 1) < 0.12 or self._pd_wants_split(data)
+                       or any("hole table" in str(w) and "no room for another column" in str(w) for w in warns)
+                       or any(str(w).startswith("Layout did not fit cleanly") for w in warns))
+            if cramped:
+                a_tmpl = data["template"]
+                b_tmpl = a_tmpl.replace(" A SHEET ", " B SHEET ")
+                if b_tmpl != a_tmpl and os.path.exists(b_tmpl):
+                    replacement = []
+                    r2 = self._create_detailed_drawing(model_path, _created=replacement,
+                                                       **dict(kw, template=b_tmpl))
+                    if not r2.get("success"):
+                        return self._pd_retry_failed(r, r2, replacement)
+                    self._pd_discard_scratch(created, r2)
+                    r2["data"].setdefault("warnings", []).insert(0, "too big for the A sheet; drawn on the B sheet")
+                    r, created = r2, replacement
+        return self._pd_maybe_split(model_path, r, kw, created)
+
+    def _pd_discard_scratch(self, created, result):
+        """Only handles returned by this build's NewDocument calls are eligible for cleanup."""
+        for doc in created:
+            try:
+                error = self._close_doc(doc, quit=True)
+                if error is None:
+                    continue
+                detail = error["message"]
+            except Exception as ex:
+                detail = str(ex)
+            result.setdefault("data", {}).setdefault("warnings", []).append(f"Scratch drawing cleanup: {detail}")
+        # closing a window brings some other one forward, often the part: the drawing that stays is the result
+        data = result.get("data") or {}
+        keep = data.get("drawing") or data.get("retained_drawing")
+        if created and keep:
+            try:
+                active = self._sw_app.ActivateDoc3(keep, False, 0, _byref_int())
+            except Exception as ex:
+                logger.debug(f"could not activate {keep}: {ex}")
+                active = None
+            if active is None:
+                data.setdefault("warnings", []).append(f"Drawing {keep} could not be made the active window")
+
+    def _pd_retry_failed(self, original, failure, created):
+        result = self._result(False, f"{failure['message']}. Kept drawing {original['data']['drawing']}.",
+                              SwErrors.swFeatureError, {"retained_drawing": original["data"]["drawing"]})
+        self._pd_discard_scratch(created, result)
+        return result
 
     # a main view under this share of the sheet width, with its side views beside it, is unreadable:
     # the side views go on sheets of their own and every sheet gets a readable scale
@@ -1169,60 +1224,91 @@ class PartDrawingOperations:
     # the main view alone gets a bigger scale on its own sheet
     SPLIT_MAIN_FILL_REDUCED = 0.3
 
+    def _pd_title_block_box(self, drw, W, H):
+        """(left x, top y) of the sheet format's title block, measured from its text; the old fixed
+        guess (0.545 W, 0.36 H) when the format has no text there."""
+        try:
+            items = self._dc_items(drw) if hasattr(self, "_dc_items") else []
+            bx = [b for it in items if it["kind"] == "title_block" for b in it["boxes"]
+                  if b[1] < H * 0.4 and b[0] > W * 0.4
+                  and not (b[2] - b[0] < 0.005 and (b[1] < 0.012 or b[0] > W - 0.012))]   # not zone labels
+            if bx:
+                x0 = min(b[0] for b in bx) - 0.003
+                y1 = max(b[3] for b in bx) + 0.003
+                if 0.4 * W < x0 < 0.9 * W and 0.05 * H < y1 < 0.45 * H:
+                    return x0, y1
+        except Exception:
+            logger.debug(traceback.format_exc())
+        return 0.545 * W, 0.36 * H
+
     def _pd_wants_split(self, d):
         fill = d.get("main_fill", 1)
         return fill < self.SPLIT_MAIN_FILL or \
             (fill < self.SPLIT_MAIN_FILL_REDUCED and d.get("scale_decimal", 1) < 0.5 - 1e-9)
 
-    def _pd_maybe_split(self, model_path, r, kw):
+    def _pd_maybe_split(self, model_path, r, kw, original):
         d = r.get("data") or {}
         orients = d.get("side_orients") or []
         if d.get("part_type") != "prismatic" or not orients or None in orients or \
                 not self._pd_wants_split(d) or kw.get("scale") or \
                 str(kw.get("include_side_view", "auto")).lower() in ("false", "true"):
             return r
-        title, tmpl, main_o = d.get("drawing"), d.get("template"), d.get("main_orient")
-        doc = next((x for x in (self._open_docs_or_none() or []) if self._get_doc_title(x) == title), None) \
-            if title else None
-        if doc is None or self._close_doc(doc, quit=True) is not None:
-            return r
-        kw1 = dict(kw, template=tmpl, include_side_view="false")
-        r1 = self._create_detailed_drawing(model_path, **kw1)
+        tmpl, main_o = d["template"], d["main_orient"]
+        staged = []
+        placed = set()
+        kw1 = dict(kw, template=tmpl, include_side_view="false", _placed=placed)
+        r1 = self._create_detailed_drawing(model_path, _created=staged, **kw1)
         if not r1.get("success"):
-            return r1
-        d1 = r1.setdefault("data", {})
-        drw = next((x for x in (self._open_docs_or_none() or []) if self._get_doc_title(x) == d1.get("drawing")),
-                   None)
-        if drw is None:
-            return r1
-        first = drw.GetCurrentSheet.GetName
-        ai = [i for i in range(3) if abs(self._ORIENTS[main_o][i]) > 0.5][0]
-        skip = {"xyz"[j] for j in range(3) if j != ai}          # already on sheet 1
-        sheets = [{"sheet": first, "views": [main_o.strip("*")], "scale": d1.get("scale")}]
-        pass_kw = {k: kw[k] for k in ("check", "dimension_style") if k in kw}
+            return self._pd_retry_failed(r, r1, staged)
+        d1 = r1["data"]
+        drw, = staged
+        first = d1["view_sheet"]
+
+        def sheet_summary(data, orient):
+            return {"sheet": data["view_sheet"], "views": [orient.strip("*")], "scale": data["scale"],
+                    "dimensions": data["dimensions"], "callouts": data["callouts"], "check": data.get("check")}
+
+        sheets = [sheet_summary(d1, main_o)]
+        pass_kw = {k: kw[k] for k in ("check", "dimension_style", "stock_size") if k in kw}
+        callouts = set(d1.get("callout_texts", []))
         for o in orients:
             ri = self._create_detailed_drawing(model_path, template=tmpl, include_side_view="false",
                                                include_isometric=False, _into=drw, _main_orient=o,
-                                               _skip_axes=set(skip), _skip_texts=set(d1.get("callout_texts") or []),
+                                               _placed=placed, _skip_texts=callouts,
                                                **pass_kw)
-            skip.add("xyz"[ai])                                 # the next side view repeats nothing
             if ri.get("success"):
                 di = ri.get("data") or {}
-                sheets.append({"sheet": drw.GetCurrentSheet.GetName, "views": [o.strip("*")],
-                               "scale": di.get("scale")})
+                sheets.append(sheet_summary(di, o))
+                callouts.update(di.get("callout_texts", []))
                 d1.setdefault("warnings", []).extend(f"{o.strip('*')} view sheet: {w}" for w in
                                                      (di.get("warnings") or [])[:4])
             else:
-                d1.setdefault("warnings", []).append(f"{o.strip('*')} view sheet failed: {ri.get('message')}")
+                return self._pd_retry_failed(r, ri, staged)
         try:
             # the later sheets' calls may leave the part active: the drawing is the result
-            self._sw_app.ActivateDoc3(drw.GetTitle, False, 0, _byref_int())
-            drw.ActivateSheet(first)
-        except Exception:
-            pass
+            from ..docguard import same_instance
+            active = self._sw_app.ActivateDoc3(drw.GetTitle, False, 0, _byref_int())
+            if not same_instance(active, drw):
+                raise ValueError("could not activate the rebuilt drawing")
+            if not drw.ActivateSheet(first) or drw.GetCurrentSheet.GetName != first:
+                raise ValueError("could not activate the main view sheet")
+            actual = self._d2_sheets(drw)
+            named = {sheet["sheet"] for sheet in sheets}
+            if len(named) != len(sheets) or not named.issubset(actual):
+                raise ValueError("required views did not land on distinct sheets")
+        except Exception as ex:
+            return self._pd_retry_failed(r, {"message": f"Could not verify split drawing: {ex}"}, staged)
+        self._pd_discard_scratch(original, r1)
+        d1["sheet_names"] = actual  # includes separate hole-table sheets
         d1["sheets"] = sheets
+        d1["dimensions"] = sum(sheet["dimensions"] for sheet in sheets)
+        d1["callouts"] = sum(sheet["callouts"] for sheet in sheets)
+        if "check" in d1:
+            d1["check"] = dict(d1["check"], sheet=first)
+        d1["unchecked_sheets"] = [name for name in actual
+                                  if not any(row["sheet"] == name and row["check"] for row in sheets)]
         d1.setdefault("warnings", []).insert(0, "views too small on one sheet: side views moved to their own sheets")
-        r1["message"] = (f"{r1.get('message', '')} Sheets: "
+        r1["message"] = (f"Drawing {d1['drawing']}: {d1['dimensions']} dimensions, {d1['callouts']} callouts/notes. Sheets: "
                          + "; ".join(f"{s_['sheet']} {'/'.join(s_['views'])} at {s_['scale']}" for s_ in sheets))
         return r1
 
@@ -1234,7 +1320,7 @@ class PartDrawingOperations:
                                 revision: str = None, revision_description: str = None,
                                 tolerance_x: str = None, template: str = None, check: bool = True,
                                 standard_note: bool = True, dimension_style: str = "plan",
-                                _into=None, _main_orient=None, _skip_axes=None, _skip_texts=None) -> Dict:
+                                _into=None, _main_orient=None, _placed=None, _skip_texts=None, _created=None) -> Dict:
         """Create a dimensioned part drawing: views and scale chosen automatically; ordinate
         dimensions from the lower-left datum for every hole, slot, pocket wall and step;
         Hole Wizard callouts (threads, counterbores, counts); radius and slot callouts; pocket
@@ -1359,8 +1445,11 @@ class PartDrawingOperations:
                 notes, standard_note = None, False
             else:
                 drw = self._new_document(tmpl, 0, 0, 0)
+                if _created is not None and drw is not None:
+                    _created.append(drw)
             if drw is None:
                 return self._result(False, f"Could not create drawing from {tmpl}", SwErrors.swFileLoadError)
+            view_sheet = drw.GetCurrentSheet.GetName
             unit = self._lin_unit(drw)
             dim_plan = None
             props = drw.GetCurrentSheet.GetProperties2
@@ -1486,8 +1575,6 @@ class PartDrawingOperations:
                                  "chars": len(txt.replace("<MOD-DIAM>", "X")), "lines": 1})
             dec2 = 2 if unit == "inch" else 0
             pockets = [p for p in pockets if p["depth"] > 2.5e-5]     # a zero-depth "pocket" is a face step
-            if _into is not None:
-                pockets = []                      # depths are called out on sheet 1
             for p in pockets:
                 rows.append({"kind": "pocket", "view": main, "p": p,
                              "text": f"{self._fmt(p['depth'], unit, self._auto_decimals(p['depth'], unit, dec2))} DEEP",
@@ -1587,7 +1674,7 @@ class PartDrawingOperations:
                     for i, pk in enumerate(pockets):
                         b = _val(pk["face"], "GetBox")
                         others = [j for j in range(3) if j != ax_i]
-                        feats.append({"id": f"P{i + 1}", "type": "pocket",
+                        feats.append({"id": f"P{main_name.strip('*')}-{i + 1}", "type": "pocket",
                                       "center": [(b[j] + b[j + 3]) / 2 * 1000 for j in range(3)],
                                       "axis": ("+" if up[ax_i] > 0 else "-") + "xyz"[ax_i],
                                       "size": {"xyz"[j]: (b[j + 3] - b[j]) * 1000 for j in others},
@@ -1629,7 +1716,7 @@ class PartDrawingOperations:
                         plan_dims += [(v, "ord", 0, s1_), (v, "ord", 1, s2_)]
             elif dim_plan is not None:
                 assigned = self._pd_plan_assign(dim_plan, [main] + list(side_views.values()), view_items,
-                                                skip_axes=_skip_axes)
+                                                placed=_placed)
                 for v in [main] + list(side_views.values()):
                     ds_ = assigned.get(v.Name) or []
                     for sd in "TBLR":
@@ -1674,7 +1761,7 @@ class PartDrawingOperations:
             # ---- layout & scale
             m, g_ = 0.012, 0.012
             top_free = H - 0.042
-            tbx, tby = 0.545 * W, 0.36 * H
+            tbx, tby = self._pd_title_block_box(drw, W, H)
             char_w = 0.002
             for r in rows:
                 r["h"] = r["lines"] * 0.0045 + 0.0045
@@ -1969,6 +2056,7 @@ class PartDrawingOperations:
                     warnings.append(f"bolt circle centreline failed: {ex}")
             drw.ClearSelection2(True)
 
+            placed_chamfers = set()
             # ---- dimensions
             made = {"dimensions": [], "notes": []}
             for v, kind, k, side in plan_dims:
@@ -1993,7 +2081,7 @@ class PartDrawingOperations:
                     elif kind == "dia":
                         made["dimensions"] += self._pd_diameters(drw, v, its, cyls, turned, k, unit)
                     elif kind == "plan":
-                        got, miss = self._pd_plan_place(drw, v, its, self._pd_plan_assigned.get(v.Name, []), unit)
+                        got, miss = self._pd_plan_place(drw, v, its, self._pd_plan_assigned.get(v.Name, []), unit, _placed)
                         made["dimensions"] += got
                         warnings += miss
                 except Exception as ex:
@@ -2126,6 +2214,7 @@ class PartDrawingOperations:
                             if n:
                                 n.GetAnnotation.SetPosition2(cx, y, 0)
                                 made["notes"].append(n.GetName)
+                                placed_chamfers.add(r["text"])
                 except Exception as ex:
                     warnings.append(f"{r['kind']} callout failed: {ex}")
             drw.ClearSelection2(True)
@@ -2185,6 +2274,7 @@ class PartDrawingOperations:
             sc_txt = f"{fr.numerator}:{fr.denominator}"
             vnames = [v.Name for v in views] + ([iso.Name] if iso is not None else [])
             summary = {
+                "model_path": model_path, "view_sheet": view_sheet,
                 "drawing": drw.GetTitle, "views": vnames, "scale": sc_txt, "main_view": main_name.strip("*"),
                 "side_views": list(side_views.keys()),
                 "part_type": "turned" if turned else "prismatic",
@@ -2199,7 +2289,7 @@ class PartDrawingOperations:
                 # share of the sheet width the main view takes (small: the sheet is too small for the part)
                 "main_fill": round((main.GetOutline[2] - main.GetOutline[0]) / W, 3),
                 "template": tmpl, "main_orient": main_name, "scale_decimal": chosen,
-                "callout_texts": sorted({r["text"] for r in rows if r["kind"] in ("chamfer",) and r.get("text")}),
+                "callout_texts": sorted(placed_chamfers),
                 "side_orients": [self._pd_orient_name(v) for v in side_views.values()],
             }
             if opened_here:

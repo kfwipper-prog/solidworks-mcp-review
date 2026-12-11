@@ -59,10 +59,10 @@ def ok_run(part, issues=(), items="perfect"):
 
 
 # ---------------------------------------------------------------- registry
-def test_registry_has_the_18_spec_built_parts():
-    assert len(PARTS) == 18
+def test_registry_includes_all_spec_built_parts():
+    assert len(PARTS) == 21
     assert sum(p.tier == 1 for p in PARTS) == 10
-    assert sum(p.tier == 2 for p in PARTS) == 8
+    assert sum(p.tier == 2 for p in PARTS) == 11
     assert [p.id for p in PARTS] == sorted(p.id for p in PARTS)
     assert {p.units for p in PARTS} == {"mm", "inch"}       # tier 2 includes the all-inch part
 
@@ -185,7 +185,7 @@ def test_benchmark_imports_in_a_clean_interpreter():
             "assert not bad, bad; print(len(benchmark.load_registry()))")
     out = subprocess.run([sys.executable, "-I", "-c", code, str(ROOT)], capture_output=True, text=True)
     assert out.returncode == 0, out.stderr
-    assert out.stdout.strip() == "18"
+    assert out.stdout.strip() == str(len(PARTS))
 
 
 # ---------------------------------------------------------------- fix loop view
@@ -446,8 +446,8 @@ def test_runs_round_trip_and_cli_report(tmp_path, capsys):
     assert "# Drawing quality benchmark" in md and "- machine: test" in md
     assert "90.0% of requirements met" in md         # 9 of 10 tier-1 parts perfect, one draw failure
     assert "no drawing template" in md
-    assert main(["validate"]) == 0 and "18 part(s) valid" in capsys.readouterr().out
-    assert main(["list", "--tier", "2"]) == 0 and capsys.readouterr().out.count("\n") == 8
+    assert main(["validate"]) == 0 and f"{len(PARTS)} part(s) valid" in capsys.readouterr().out
+    assert main(["list", "--tier", "2"]) == 0 and capsys.readouterr().out.count("\n") == sum(p.tier == 2 for p in PARTS)
 
     bad = tmp_path / "old.json"
     bad.write_text(json.dumps({"format": 99, "runs": []}))
@@ -480,3 +480,16 @@ def test_score_all_accepts_partrun_objects():
 
 def test_parts_dir_is_inside_the_package():
     assert PARTS_DIR == ROOT / "benchmark" / "parts"
+
+
+@pytest.mark.parametrize("part,callout,wrong", [
+    ("t2_10_asymmetric_channel", "bend_direction", "UP 190 degrees"),
+    ("t2_11_flanged_spacer_inch", "cb_size", "CBORE Ø.6251 DEPTH .250"),
+    ("t2_11_flanged_spacer_inch", "cb_size", "CBORE Ø.625 DEPTH .2509"),
+    ("t2_11_flanged_spacer_inch", "bore_thru", "Ø1.375 THRU"),
+])
+def test_new_part_callouts_reject_wrong_values(part, callout, wrong):
+    import re
+    entry = next(c for c in BY_ID[part].expected["callouts"] if c["id"] == callout)
+    assert re.search(entry["regex"], entry["shows"], re.I)
+    assert not re.search(entry["regex"], wrong, re.I)

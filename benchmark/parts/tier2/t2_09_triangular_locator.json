@@ -1,0 +1,194 @@
+{
+  "id": "t2_09_triangular_locator",
+  "tier": 2,
+  "title": "Triangular locator bracket",
+  "description": "Machine a right triangular 6061-T6 bracket. Locate the two distinct through holes independently from the two perpendicular locating edges. The hypotenuse follows from the leg lengths.",
+  "spec": {
+    "schema": "solidworks-mcp/part-spec@1",
+    "name": "t2_09_triangular_locator",
+    "description": "Machine a right triangular 6061-T6 bracket. Locate the two distinct through holes independently from the two perpendicular locating edges. The hypotenuse follows from the leg lengths.",
+    "units": "mm",
+    "datum": "origin",
+    "tolerance": {
+      "linear": 0.2,
+      "position": 0.4,
+      "angular": 0.5
+    },
+    "material": "6061-T6",
+    "envelope": {
+      "size": [
+        80,
+        10,
+        60
+      ]
+    },
+    "features": [
+      {
+        "id": "PIN",
+        "type": "hole",
+        "diameter": 8,
+        "axis": "y",
+        "positions": [
+          [
+            18,
+            0,
+            23
+          ]
+        ],
+        "depth": "thru"
+      },
+      {
+        "id": "FIX",
+        "type": "hole",
+        "diameter": 6.6,
+        "axis": "y",
+        "positions": [
+          [
+            48,
+            0,
+            12
+          ]
+        ],
+        "depth": "thru"
+      }
+    ]
+  },
+  "build": {
+    "origin": "A = face Y=0, B = side X=0, C = base Z=0. Positions use full XYZ model coordinates.",
+    "extra_features": [
+      {
+        "id": "BODY",
+        "type": "profile_extrude",
+        "sketch_plane": "XZ",
+        "profile_vertices_xz": [
+          [
+            0,
+            0
+          ],
+          [
+            80,
+            0
+          ],
+          [
+            0,
+            60
+          ]
+        ],
+        "depth_y": 10
+      }
+    ]
+  },
+  "expected": {
+    "dimensions": [
+      {
+        "id": "base",
+        "value": 80,
+        "feature": "BODY",
+        "kind": "linear",
+        "role": "size"
+      },
+      {
+        "id": "height",
+        "value": 60,
+        "feature": "BODY",
+        "kind": "linear",
+        "role": "size"
+      },
+      {
+        "id": "thickness",
+        "value": 10,
+        "feature": "BODY",
+        "kind": "linear",
+        "role": "size"
+      },
+      {
+        "id": "pin_d",
+        "value": 8,
+        "feature": "PIN",
+        "kind": "diameter",
+        "role": "size"
+      },
+      {
+        "id": "pin_x",
+        "value": 18,
+        "feature": "PIN",
+        "kind": "linear",
+        "role": "location",
+        "datum": "B"
+      },
+      {
+        "id": "pin_z",
+        "value": 23,
+        "feature": "PIN",
+        "kind": "linear",
+        "role": "location",
+        "datum": "C"
+      },
+      {
+        "id": "fix_d",
+        "value": 6.6,
+        "feature": "FIX",
+        "kind": "diameter",
+        "role": "size"
+      },
+      {
+        "id": "fix_x",
+        "value": 48,
+        "feature": "FIX",
+        "kind": "linear",
+        "role": "location",
+        "datum": "B"
+      },
+      {
+        "id": "fix_z",
+        "value": 12,
+        "feature": "FIX",
+        "kind": "linear",
+        "role": "location",
+        "datum": "C"
+      }
+    ],
+    "views": {
+      "min": 2,
+      "required": [
+        {
+          "type": "front",
+          "why": "Triangular outline and both hole locations"
+        },
+        {
+          "type": "top",
+          "why": "Plate thickness"
+        }
+      ]
+    },
+    "callouts": [
+      {
+        "id": "pin_thru",
+        "feature": "PIN",
+        "rule": "D19",
+        "regex": "(?:Ø|<MOD-DIAM>)\\s*8(?:\\.0+)?\\s*THR(?:U|OUGH)",
+        "shows": "Ø8 THRU"
+      },
+      {
+        "id": "fix_thru",
+        "feature": "FIX",
+        "rule": "D19",
+        "regex": "(?:Ø|<MOD-DIAM>)\\s*6\\.60*\\s*THR(?:U|OUGH)",
+        "shows": "Ø6.6 THRU"
+      }
+    ],
+    "notes": [],
+    "hole_count": 2,
+    "not_applicable": [
+      "G1",
+      "G2",
+      "G3",
+      "G4",
+      "G5",
+      "G6",
+      "G7",
+      "G8",
+      "G9"
+    ]
+  }
+}

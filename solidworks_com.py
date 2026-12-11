@@ -280,7 +280,7 @@ class SolidWorksCOM:
                     return False, msg, None
             
             # Get template path
-            template = self._swApp.GetUserPreferenceStringValue(9)  # swDefaultTemplatePart
+            template = self._swApp.GetUserPreferenceStringValue(8)  # swDefaultTemplatePart
             if not template:
                 # Try to find template
                 exe_path = self._swApp.GetExecutablePath()

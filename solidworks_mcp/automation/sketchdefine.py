@@ -133,6 +133,17 @@ class SketchDefineOperations:
             return False
         return rm.GetRelationsCount(0) > n0
 
+    def _same_point(self, doc, p, q) -> bool:
+        """True when two sketch points are one shared point: selecting both selects one thing."""
+        doc.ClearSelection2(True)
+        try:
+            return bool(p.Select4(False, _nothing())) and bool(q.Select4(True, _nothing())) \
+                and doc.SelectionManager.GetSelectedObjectCount2(-1) == 1
+        except Exception:
+            return False
+        finally:
+            doc.ClearSelection2(True)
+
     def _clean_drawn_geometry(self, doc, sk, added):
         """Tool-drawn line/arc profiles come with inferred 'horizontal/vertical points' relations and
         unmerged endpoints. Replace those with what a person drawing it would have: merged corners,
@@ -538,8 +549,10 @@ class SketchDefineOperations:
                         smgr.AddToDB = False
                     if seg is not None:
                         seg.ConstructionGeometry = True
-                        ok = self._add_rel_safe(doc, sk, [seg.GetStartPoint2, p1], "sgMERGEPOINTS") and \
-                            self._add_rel_safe(doc, sk, [seg.GetEndPoint2, p2], "sgMERGEPOINTS")
+                        # SolidWorks normally draws the line onto the circles' own centre points, so there
+                        # is nothing to relate; only a separate end point needs a coincident relation
+                        ok = all(self._same_point(doc, p, q) or self._add_rel_safe(doc, sk, [p, q], "sgCOINCIDENT")
+                                 for p, q in ((seg.GetStartPoint2, p1), (seg.GetEndPoint2, p2)))
                         if ok:
                             doc.ClearSelection2(True)
                             seg.Select4(False, _nothing())

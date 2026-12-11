@@ -144,13 +144,17 @@ class Batch8Operations:
             ax = self._b8_axis(doc, direction)
             if ax is None:
                 return self._result(False, f"No axis '{direction}'", SwErrors.swInvalidInput)
+            # Resolve the second axis before selecting anything: making it (create_axis) clears the
+            # selection, which used to drop the components and the first direction.
+            ax2 = self._b8_axis(doc, direction2) if count2 > 1 else None
+            if count2 > 1 and ax2 is None:
+                return self._result(False, f"No axis '{direction2}'", SwErrors.swInvalidInput)
             doc.ClearSelection2(True)
             if not self._b8_select_comps(doc, comps, 1, False) or not self._b8_select_feat(doc, ax, 2):
                 doc.ClearSelection2(True)
                 return self._result(False, "Could not select the components and direction", SwErrors.swSelectionError)
             if count2 > 1:
-                ax2 = self._b8_axis(doc, direction2)
-                if ax2 is None or not self._b8_select_feat(doc, ax2, 4):
+                if not self._b8_select_feat(doc, ax2, 4):
                     doc.ClearSelection2(True)
                     return self._result(False, f"No axis '{direction2}'", SwErrors.swInvalidInput)
             fm = doc.FeatureManager

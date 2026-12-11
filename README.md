@@ -18,6 +18,8 @@ and BOMs, sheet metal, sweeps and lofts, GD&T, model inspection and cleanup. **1
 
 ---
 
+For a walkthrough from a part specification to a checked drawing, see the [user guide](docs/USER_GUIDE.md).
+
 ## 🎯 What can it do?
 
 Example prompts:

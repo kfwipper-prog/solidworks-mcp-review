@@ -15,6 +15,7 @@ import re
 import math
 import logging
 import traceback
+import time
 from typing import Dict, List
 
 from ..constants import SwErrors
@@ -470,7 +471,8 @@ class DrawingCheckOperations:
         # title block region: the box around the sheet-format text near the bottom-right corner
         tb = [it for it in items if it["kind"] == "title_block"]
         tb_box = None
-        tb_boxes = [b for it in tb for b in it["boxes"] if b[1] < sh_ * 0.4 and b[0] > sw_ * 0.4]
+        tb_boxes = [b for it in tb for b in it["boxes"] if b[1] < sh_ * 0.4 and b[0] > sw_ * 0.4
+                    and not (b[2] - b[0] < 0.005 and (b[1] < 0.012 or b[0] > sw_ - 0.012))]  # not zone labels
         if tb_boxes:
             tb_box = (min(b[0] for b in tb_boxes) - 0.003, 0, sw_, max(b[3] for b in tb_boxes) + 0.003)
 
@@ -576,7 +578,9 @@ class DrawingCheckOperations:
         if not re.search(r"UNIT|INCH|MILLIMET|DIMENSIONS ARE IN", all_text):
             add("no_units_note", "no units are stated on the sheet", [], (0, 0, 0, 0),
                 "state the units in the title block or a note")
-        if "TOLERANC" not in all_text:
+        # the standard note ("INTERPRET DIMENSIONS AND TOLERANCES PER ASME Y14.5") is not a tolerance block
+        tol_text = re.sub(r"DIMENSIONS\s+AND\s+TOLERANCES\s+PER\s+(ASME\s+)?Y14\.5\S*", "", all_text)
+        if "TOLERANC" not in tol_text:
             add("no_tolerance_block", "no general tolerance block or note", [], (0, 0, 0, 0),
                 "add the general tolerances (title block or note)")
         if "Y14.5" not in all_text:
@@ -822,7 +826,10 @@ class DrawingCheckOperations:
                     "remove the text override (edit_drawing_dimension)")
 
         for (vn, ax), chain, _ in _chains(dims):
-            if len(chain) >= 3 or any("." in "".join(c["texts"]) for c in chain):
+            # Three or more in a row stack up. A pair (edge to first hole, then hole to hole) is the
+            # house style and agrees with Y14.5; the old "any text has a decimal point" test flagged
+            # every pair on an inch drawing.
+            if len(chain) >= 3:
                 add("chain_stackup", f"{vn}: {len(chain)} dimensions are chained end to end "
                     f"({', '.join(c['name'] for c in chain)}); their tolerances add up",
                     [c["name"] for c in chain], chain[0]["boxes"][0] if chain[0]["boxes"] else (0, 0, 0, 0),
@@ -903,7 +910,34 @@ class DrawingCheckOperations:
         probs = self._dc_item_problems(it, others, ctx)
         return sum(_PENALTY.get(k, 2) for k, _ in probs) + math.dist(p0[:2], p[:2]) * 1.0, probs
 
-    def _dc_relocate(self, it, others, ctx):
+    def _dc_move(self, it, position, *, trial=False):
+        """Apply a text position and update the measured geometry only after readback."""
+        ann = it["ann"]
+        x, y = position[:2]
+        z = position[2] if len(position) > 2 else 0
+        if not ann.SetPosition2(x, y, z):
+            if trial:
+                return None
+            raise RuntimeError(f"SolidWorks refused to move {it['name']}")
+        actual = tuple(ann.GetPosition)
+        if len(actual) < 2 or not all(math.isfinite(v) for v in actual[:2]):
+            raise RuntimeError(f"Unreadable position for {it['name']}")
+        if not trial and math.dist(actual[:2], (x, y)) > 1e-5:     # 10 um: SolidWorks rounds positions
+            raise RuntimeError(f"Could not verify the new position of {it['name']}")
+        self._dc_refresh(it)
+        return actual
+
+    def _dc_restore(self, it, original):
+        try:
+            unchanged = tuple(it["ann"].GetPosition) == tuple(original)
+        except Exception:
+            unchanged = False
+        if unchanged:
+            self._dc_refresh(it)
+        else:
+            self._dc_move(it, original)
+
+    def _dc_relocate(self, it, others, ctx, deadline):
         """Try the text at spots around where it is; keep the spot with the fewest problems (then the
         shortest move). Returns the move (m) or None when nothing was better."""
         ann = it["ann"]
@@ -936,17 +970,28 @@ class DrawingCheckOperations:
             if d > 0.03:
                 for f in (0.3, 0.5, 0.6, 0.7):
                     cands.append(((cx - p0[0]) * f, (cy - p0[1]) * f))
-        for dx, dy in cands:
-            ann.SetPosition2(p0[0] + dx, p0[1] + dy, z)
-            self._dc_refresh(it)
-            cost = self._dc_cost(it, others, ctx, p0, (p0[0] + dx, p0[1] + dy))[0]
-            if cost < best_cost - 1e-9:
-                best_cost, best = cost, (dx, dy)
-        if best is None:
-            ann.SetPosition2(p0[0], p0[1], z)
-        else:
-            ann.SetPosition2(p0[0] + best[0], p0[1] + best[1], z)
-        self._dc_refresh(it)
+        changed = False
+        committed = False
+        try:
+            for dx, dy in cands:
+                if time.monotonic() >= deadline:
+                    return None
+                position = (p0[0] + dx, p0[1] + dy, z)
+                changed = True
+                actual = self._dc_move(it, position, trial=True)
+                if actual is None:
+                    continue
+                cost = self._dc_cost(it, others, ctx, p0, actual)[0]
+                if cost < best_cost - 1e-9:
+                    best_cost, best = cost, (actual[0] - p0[0], actual[1] - p0[1])
+            if best is not None and time.monotonic() < deadline:
+                self._dc_move(it, (p0[0] + best[0], p0[1] + best[1], z))
+                committed = True
+            else:
+                best = None
+        finally:
+            if changed and not committed:
+                self._dc_restore(it, p0)
         return best
 
     @fast_call
@@ -967,8 +1012,7 @@ class DrawingCheckOperations:
             drw, err = self._active_drawing()
             if err:
                 return err
-            import time as _time
-            deadline = _time.time() + float(budget_s or 1e9)
+            deadline = time.monotonic() + (max(0.0, float(budget_s)) if budget_s is not None else 1e9)
             history, moved = [], []
             out_of_time = False
             movable = {"text_overlap", "text_crosses_line", "off_sheet", "over_title_block", "text_over_part",
@@ -980,6 +1024,9 @@ class DrawingCheckOperations:
             # missing centre marks are added outright
             marked = []
             for iss in [i for i in issues if i["kind"] == "no_center_mark"]:
+                if time.monotonic() >= deadline:
+                    out_of_time = True
+                    break
                 r = self.add_center_marks(view=iss["items"][0])
                 if r.get("success"):
                     marked.append(iss["items"][0])
@@ -1011,7 +1058,7 @@ class DrawingCheckOperations:
                             count[nm] = count.get(nm, 0) + 1
                 changed = 0
                 for nm in sorted(count, key=lambda n: -count[n]):
-                    if _time.time() > deadline:     # big drawings: stop moving, keep what helped
+                    if time.monotonic() >= deadline:     # big drawings: stop moving, keep what helped
                         out_of_time = True
                         break
                     it = by_name[nm]
@@ -1022,14 +1069,22 @@ class DrawingCheckOperations:
                     if not self._dc_item_problems(it, others, ctx):
                         continue
                     before = list(it["ann"].GetPosition)
-                    off = self._dc_relocate(it, others, ctx)
+                    off = self._dc_relocate(it, others, ctx, deadline)
+                    if time.monotonic() >= deadline:
+                        if off:
+                            self._dc_move(it, before)
+                        out_of_time = True
+                        break
                     if off:
                         # keep the move only if the whole drawing did not get worse
-                        r_ = self._dc_issues(drw)
-                        new_score, new_pen = r_[0], pen(r_[1])
+                        try:
+                            r_ = self._dc_issues(drw)
+                            new_score, new_pen = r_[0], pen(r_[1])
+                        except Exception:
+                            self._dc_move(it, before)
+                            raise
                         if new_pen > cur_pen:
-                            it["ann"].SetPosition2(before[0], before[1], before[2] if len(before) > 2 else 0)
-                            self._dc_refresh(it)
+                            self._dc_move(it, before)
                             continue
                         score, cur_pen = new_score, new_pen
                         changed += 1
@@ -1046,7 +1101,7 @@ class DrawingCheckOperations:
                 for it in items:
                     pos = best[1].get(it["name"])
                     if pos:
-                        it["ann"].SetPosition2(pos[0], pos[1], pos[2] if len(pos) > 2 else 0)
+                        self._dc_move(it, pos)
                 drw.GraphicsRedraw2()
                 score, issues, items, size, tb_box, views, geo = self._dc_issues(drw)
                 history.append(score)

@@ -413,3 +413,92 @@ def test_only_the_guard_boundary_closes_saves_creates_or_opens():
             if _RAW.search(code) and not re.search(r"[\"'].*" + _RAW.pattern + r".*[\"']", code):
                 bad.append(f"{f.relative_to(ROOT)}:{i}: {line.strip()}")
     assert not bad, "\n".join(bad)
+
+
+@pytest.mark.parametrize("quit_doc", [False, True])
+@pytest.mark.parametrize("bad_title", ["", None, "unknown-case", "exception"])
+def test_unverified_close_title_never_reaches_com(env, monkeypatch, quit_doc, bad_title):
+    a, app, guard = env
+    mine = app.add("Scratch")
+    guard.register_created(mine)
+    theirs = app.user_doc("SCRATCH" if bad_title == "unknown-case" else "User")
+    def title(doc):
+        if doc is mine and bad_title != "unknown-case":
+            if bad_title == "exception":
+                raise RuntimeError("disconnected")
+            return bad_title
+        return doc.title
+    monkeypatch.setattr(type(mine), "GetTitle", property(title))
+    assert a._close_doc(mine, quit=quit_doc) is not None
+    assert app.attempts == [] and theirs in app.docs
+
+
+def test_unknown_path_blocks_even_authorized_overwrite(env, tmp_path, monkeypatch):
+    a, app, guard = env
+    user, path = user_part(app, tmp_path)
+    mine = app.add("Scratch")
+    guard.register_created(mine)
+    def read_path(doc):
+        if doc is user:
+            raise RuntimeError("unavailable")
+        return doc.path
+    monkeypatch.setattr(type(user), "GetPathName", property(read_path))
+    assert not a.save_document(str(path), overwrite=True)["success"]
+    assert not app.attempts and path.read_text() == "the user's part"
+
+
+def test_incomplete_document_chain_refuses_cleanup(env, monkeypatch):
+    a, app, guard = env
+    mine = app.add("Scratch")
+    guard.register_created(mine)
+    monkeypatch.setattr(type(mine), "GetNext", property(lambda doc: doc))
+    assert a._open_docs_or_none() is None
+    assert a._close_doc(mine) is not None and app.attempts == []
+
+
+def test_save_as_error_bits_do_not_grant_write_ownership(env, tmp_path, monkeypatch):
+    a, app, guard = env
+    mine = app.add("Scratch")
+    guard.register_created(mine)
+    def failed(path, version, options, extra, errors, warnings):
+        errors.value = 1
+        return True
+    monkeypatch.setattr(mine.Extension, "SaveAs", failed)
+    target = str(tmp_path / "failed.SLDPRT")
+    assert not a.save_document(target)["success"]
+    assert not guard.record_for(mine).written
+
+
+def test_uncertain_save_as_is_never_retried(env, tmp_path, monkeypatch):
+    a, app, guard = env
+    mine = app.add("Scratch")
+    guard.register_created(mine)
+    def disconnected(*args):
+        raise RuntimeError("lost COM reply")
+    monkeypatch.setattr(mine.Extension, "SaveAs", disconnected)
+    assert not a.save_document(str(tmp_path / "part.SLDPRT"))["success"]
+    assert not app.attempts and not guard.record_for(mine).written
+
+
+def test_hard_link_to_open_document_denied_even_with_overwrite(env, tmp_path):
+    a, app, guard = env
+    user, path = user_part(app, tmp_path)
+    alias = tmp_path / "other.SLDPRT"
+    alias.hardlink_to(path)
+    mine = app.add("Scratch")
+    guard.register_created(mine)
+    assert not a.save_document(str(alias), overwrite=True)["success"]
+    assert app.attempts == [] and path.read_text() == "the user's part"
+
+
+def test_in_place_save_refused_if_user_has_an_alias_open(env, tmp_path):
+    a, app, guard = env
+    mine = app.add("Scratch")
+    guard.register_created(mine)
+    target = tmp_path / "scratch.SLDPRT"
+    assert a.save_document(str(target))["success"]
+    alias = tmp_path / "alias.SLDPRT"
+    alias.hardlink_to(target)
+    app.user_doc("Alias", str(alias), activate=False)
+    assert not a.save_document()["success"]
+    assert [op["op"] for op in app.attempts] == ["save_as"]

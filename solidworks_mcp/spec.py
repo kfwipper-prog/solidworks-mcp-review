@@ -149,6 +149,8 @@ def parse_thread(designation: str) -> Optional[Dict[str, Any]]:
             p = _METRIC_COARSE.get(int(d) if d == int(d) else d)
             if p is None:
                 return None
+        if d <= 0 or p <= 0:
+            return None
         return {"system": "metric", "major_mm": d, "pitch_mm": p, "tpi": None, "designation": s}
     m = _UNIFIED_RE.match(s)
     if m:
@@ -159,9 +161,13 @@ def parse_thread(designation: str) -> Optional[Dict[str, Any]]:
         elif " " in size:
             whole, frac = size.split()
             a, b = frac.split("/")
+            if int(b) == 0:
+                return None
             inch = int(whole) + int(a) / int(b)
         elif "/" in size:
             a, b = size.split("/")
+            if int(b) == 0:
+                return None
             inch = int(a) / int(b)
         else:
             inch = float(size)
@@ -202,6 +208,38 @@ def _unit(a) -> List[float]:
 
 def _parallel(a, b, tol_deg: float = 0.5) -> bool:
     return abs(abs(_dot(_unit(a), _unit(b))) - 1.0) <= 1.0 - math.cos(math.radians(max(tol_deg, 0.01)))
+
+
+def _circle_center(points, axis) -> List[float]:
+    """Centre of the circle through points (least squares, in the plane normal to axis). Unlike the
+    centroid this is right for holes on part of a circle. Falls back to the centroid when the fit is
+    degenerate (collinear points)."""
+    n = len(points)
+    cen = _scale([sum(p[i] for p in points) for i in range(3)], 1.0 / n)
+    a = _unit(axis)
+    ref = [1.0, 0.0, 0.0] if abs(a[0]) < 0.9 else [0.0, 1.0, 0.0]
+    u = _unit(_sub(ref, _scale(a, _dot(ref, a))))
+    v = [a[1] * u[2] - a[2] * u[1], a[2] * u[0] - a[0] * u[2], a[0] * u[1] - a[1] * u[0]]
+    xy = [(_dot(_sub(p, cen), u), _dot(_sub(p, cen), v)) for p in points]
+    # Kasa fit: x^2 + y^2 = 2 cx x + 2 cy y + k, solved by the 3x3 normal equations
+    rows = [(2 * x, 2 * y, 1.0, x * x + y * y) for x, y in xy]
+    m = [[sum(r[i] * r[j] for r in rows) for j in range(3)] for i in range(3)]
+    b = [sum(r[i] * r[3] for r in rows) for i in range(3)]
+
+    def det(q):
+        return (q[0][0] * (q[1][1] * q[2][2] - q[1][2] * q[2][1]) - q[0][1] * (q[1][0] * q[2][2] - q[1][2] * q[2][0])
+                + q[0][2] * (q[1][0] * q[2][1] - q[1][1] * q[2][0]))
+    d = det(m)
+    scale = max(1e-30, max(abs(x) for row in m for x in row)) ** 3
+    if abs(d) < 1e-12 * scale:
+        return cen
+    sol = []
+    for k in range(2):
+        q = [row[:] for row in m]
+        for i in range(3):
+            q[i][k] = b[i]
+        sol.append(det(q) / d)
+    return _add(cen, _add(_scale(u, sol[0]), _scale(v, sol[1])))
 
 
 def _line_dist(p, q, axis) -> float:
@@ -777,7 +815,9 @@ def _material_match(spec_mat: Dict, observed: Optional[str]) -> bool:
     o = n(observed)
     for name in [spec_mat["name"]] + list(spec_mat.get("aliases") or []):
         m = n(name)
-        if m and (m == o or m in o or o in m):
+        # the observed name may be more specific than the spec ("6061-T6" for "6061"), never less:
+        # "Steel" must not pass for "316 Stainless Steel"
+        if m and (m == o or m in o):
             return True
     return False
 
@@ -860,7 +900,8 @@ def compare(spec: Dict, observed: Dict) -> Dict[str, Any]:
         "name": s["name"], "units": s["units"],
         "score_pct": round(100.0 * met / decided, 1) if decided else None,
         "coverage_pct": round(100.0 * decided / total, 1) if total else None,
-        "passed": missed == 0, "complete": missed == 0 and unv == 0,
+        # nothing verified is not a pass (an empty observation used to report passed=True)
+        "passed": missed == 0 and (decided > 0 or total == 0), "complete": missed == 0 and unv == 0,
         "met": met, "missed": missed, "unverified": unv, "total": total,
         "requirements": rep.reqs,
         "features": feat_out,
@@ -1009,11 +1050,14 @@ def _check_hole(f: Dict, obs: _Obs, rep: _Report, offset, ang) -> List[Dict]:
             rep.add(fid, "bolt_circle", "missed", bc["diameter"], None, source=src, note="fewer than 3 holes")
         else:
             a = chosen[0]["axis"]
-            c = _scale([sum(h["point"][i] for h in chosen) for i in range(3)], 1.0 / len(chosen))
+            c = _circle_center([h["point"] for h in chosen], a)
             rs = [_line_dist(c, h["point"], a) for h in chosen]
             obs_d = 2 * sum(rs) / len(rs)
-            rep.dim(fid, "bolt_circle", obs_d, bc["diameter"], tol, src,
-                    None if max(rs) - min(rs) <= tol[1] else "holes not on one circle")
+            if max(rs) - min(rs) > tol[1]:
+                rep.add(fid, "bolt_circle", "missed", bc["diameter"], _r(obs_d), source=src,
+                        note="holes not on one circle")
+            else:
+                rep.dim(fid, "bolt_circle", obs_d, bc["diameter"], tol, src)
     return chosen
 
 

@@ -177,8 +177,19 @@ def write_target_problem(target: str, own_path: Optional[str] = None,
     t = os.path.normcase(os.path.abspath(target))
     own = os.path.normcase(os.path.abspath(own_path)) if own_path else None
     for p in open_paths:
-        if p and os.path.normcase(os.path.abspath(p)) == t and t != own:
-            return f"{target} is open in SolidWorks; pick a different file name"
+        if not p:
+            continue
+        other = os.path.normcase(os.path.abspath(p))
+        if t == own == other:
+            continue
+        try:
+            # Resolve existing aliases (including hard links) before honoring overwrite.
+            if t == other or os.path.samefile(t, other):
+                return f"{target} is open in SolidWorks; pick a different file name"
+        except FileNotFoundError:
+            continue
+        except OSError as ex:
+            return f"Could not verify whether {target} is already open: {ex}"
     if t == own:
         return None
     if os.path.exists(target) and target.lower().endswith(NATIVE_EXTS) and not overwrite:

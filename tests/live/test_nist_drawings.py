@@ -21,7 +21,7 @@ NIST = Path(os.environ.get("NIST_PARTS_DIR",
                            Path(__file__).resolve().parents[2] / "reference-parts" / "nist" / "solidworks_native"))
 # benchmark set from the standards research: CTC 1, 3, 4, 5 and FTC 6, 8, 9, 11
 # (FTC 7 and 10 were never validated in CAD by NIST; CTC 2 is mostly datum targets)
-FLOORS = {"ctc_01": 25, "ctc_03": 0, "ctc_04": 0, "ctc_05": 0,
+FLOORS = {"ctc_01": 40, "ctc_03": 25, "ctc_04": 0, "ctc_05": 0,
           "ftc_06": 0, "ftc_08": 0, "ftc_09": 0, "ftc_11": 90}
 # The score is clamped at 0, so most of these parts can't show progress by it yet. The unclamped
 # penalty (issue counts x rule weight: error 5, warning 2, info 0.5) is tracked too, with a ceiling
@@ -29,10 +29,11 @@ FLOORS = {"ctc_01": 25, "ctc_03": 0, "ctc_04": 0, "ctc_05": 0,
 # hole tables (2026-12-10 pm): ctc_01 99 -> 52.5, ctc_03 113.5 -> 67.5, ftc_08 259 -> 124,
 # ftc_09 543 -> 147.5, ctc_04 368.5 -> 148 (one table split into columns, one row per hole);
 # ctc_05 varies run to run (195-223)
-# Multi-sheet layout (2026-12-10): parts now draw at readable scales (CTC-01 1:5, CTC-03 1:3, CTC-04 1:5,
-# FTC-08 1:2), which shows more detail and so more checker findings on some; the total went 784 -> 735.
-BASELINE_PENALTY = {"ctc_01": 68, "ctc_03": 94, "ctc_04": 96, "ctc_05": 222.5,
-                    "ftc_06": 49, "ftc_08": 174, "ftc_09": 78, "ftc_11": 5}
+# Multi-sheet layout, measured title block, ordinates moved off shared sides (2026-12-11): parts draw at
+# readable scales (CTC-04 1:4, FTC-06 3:4, FTC-08 1:2, FTC-09 1:2); total penalty 784 -> 667.
+# ctc_05 varies run to run (171-223)
+BASELINE_PENALTY = {"ctc_01": 53.5, "ctc_03": 73, "ctc_04": 98, "ctc_05": 222.5,
+                    "ftc_06": 49, "ftc_08": 124, "ftc_09": 77, "ftc_11": 5}
 CEILING = {k: round(v * 1.15 + 5, 1) for k, v in BASELINE_PENALTY.items()}
 
 

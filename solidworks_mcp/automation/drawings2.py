@@ -425,7 +425,9 @@ class DrawingOperations2:
             xm = self._mm(x) if x is not None else props[5] - 0.01
             ym = self._mm(y) if y is not None else props[6] - 0.01
             shapes = {"circle": 1, "square": 2, "triangle": 3, "hexagon": 4}
-            tbl = sheet.InsertRevisionTable2(True, xm, ym, 2, tmpl, shapes.get(symbol, 1), True)
+            # UseAnchorPoint=True makes SolidWorks ignore x/y, so only use the anchor when no position was given
+            use_anchor = x is None and y is None
+            tbl = sheet.InsertRevisionTable2(use_anchor, xm, ym, 2, tmpl, shapes.get(symbol, 1), True)
             if tbl is None:
                 return self._result(False, "Revision table failed", SwErrors.swFeatureError)
             return self._result(True, "Revision table added", SwErrors.swSuccess, {"rows": self._d2_table_rows(tbl)})
@@ -528,6 +530,9 @@ class DrawingOperations2:
             views = self._views(drw)
             model = _v(views[0], "ReferencedDocument") if views else None
             base = name or os.path.splitext(drw.GetTitle.split(" - ")[0])[0]
+            if os.path.basename(base) != base or base in (".", ".."):
+                return self._result(False, f"name '{base}' must be a file name without folders; put the folder "
+                                    f"in 'folder'", SwErrors.swInvalidInput)
             out, failed = [], []
             for fmt in formats:
                 doc = model if fmt in ("step", "stp", "igs", "x_t", "stl") else drw

@@ -210,9 +210,9 @@ class Batch5Operations:
                 return self._result(False, "Active document is not an assembly", SwErrors.swInvalidInput)
             types = {0: "coincident", 1: "concentric", 2: "perpendicular", 3: "parallel", 4: "tangent",
                      5: "distance", 6: "angle", 7: "unknown", 8: "symmetric", 9: "cam", 10: "gear",
-                     11: "width", 12: "lock", 13: "screw", 14: "linear_coupler", 15: "universal_joint",
-                     16: "coord_system", 17: "slot", 18: "hinge", 19: "path", 20: "profile_center",
-                     21: "magnetic"}
+                     11: "width", 12: "lock_to_sketch", 13: "rack_pinion", 15: "path", 16: "lock",
+                     17: "screw", 18: "linear_coupler", 19: "universal_joint", 20: "coord_system",
+                     21: "slot", 22: "hinge", 24: "profile_center", 25: "magnetic"}   # swMateType_e
             out = []
             f = doc.FirstFeature
             while f is not None:

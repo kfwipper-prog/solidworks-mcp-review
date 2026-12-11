@@ -1,0 +1,183 @@
+{
+  "id": "t2_10_asymmetric_channel",
+  "tier": 2,
+  "title": "Unequal-leg sheet-metal channel",
+  "description": "Form a 1.5 mm 5052-H32 U-channel, outside width 60, unequal outside leg heights 25 and 37, length along bend axes 85 mm. Two 90 degree bends, R2 inside and benchmark K-factor 0.40. Locate one Ø7 through hole in the web.",
+  "spec": {
+    "schema": "solidworks-mcp/part-spec@1",
+    "name": "t2_10_asymmetric_channel",
+    "description": "Form a 1.5 mm 5052-H32 U-channel, outside width 60, unequal outside leg heights 25 and 37, length along bend axes 85 mm. Two 90 degree bends, R2 inside and benchmark K-factor 0.40. Locate one Ø7 through hole in the web.",
+    "units": "mm",
+    "datum": "origin",
+    "tolerance": {
+      "linear": 0.2,
+      "position": 0.4,
+      "angular": 0.5
+    },
+    "material": "5052-H32",
+    "envelope": {
+      "size": [
+        60,
+        85,
+        37
+      ]
+    },
+    "features": [
+      {
+        "id": "WEB",
+        "type": "hole",
+        "diameter": 7,
+        "axis": "z",
+        "positions": [
+          [
+            32,
+            26
+          ]
+        ],
+        "depth": "thru"
+      }
+    ]
+  },
+  "build": {
+    "origin": "A = underside Z=0, B = outside of short flange X=0, C = front end Y=0.",
+    "extra_features": [
+      {
+        "id": "BODY",
+        "type": "sheet_metal",
+        "thickness": 1.5,
+        "bend_radius": 2,
+        "k_factor": 0.4,
+        "angle_deg": 90,
+        "outside_width": 60,
+        "short_leg": 25,
+        "long_leg": 37,
+        "length_y": 85,
+        "flat_length": 116.168,
+        "flat_width": 85,
+        "bend_center_from_short_blank_end": 23.542,
+        "bend_center_from_long_blank_end": 35.542,
+        "flat_hole_x_from_short_blank_end": 54.084,
+        "flat_hole_y": 26,
+        "flat_reference": "Look from web interior, short flange at left. Both free ends bend toward viewer. Cut blank to model; flat length is reference. Straight full-width bends with free ends."
+      }
+    ]
+  },
+  "expected": {
+    "dimensions": [
+      {
+        "id": "outside_width",
+        "value": 60,
+        "feature": "BODY",
+        "kind": "linear",
+        "role": "size"
+      },
+      {
+        "id": "length",
+        "value": 85,
+        "feature": "BODY",
+        "kind": "linear",
+        "role": "size"
+      },
+      {
+        "id": "short_leg",
+        "value": 25,
+        "feature": "BODY",
+        "kind": "linear",
+        "role": "size"
+      },
+      {
+        "id": "long_leg",
+        "value": 37,
+        "feature": "BODY",
+        "kind": "linear",
+        "role": "size"
+      },
+      {
+        "id": "sheet_t",
+        "value": 1.5,
+        "feature": "BODY",
+        "kind": "linear",
+        "role": "size"
+      },
+      {
+        "id": "inside_radius",
+        "value": 2,
+        "feature": "BODY",
+        "kind": "radius",
+        "role": "size",
+        "count": 2
+      },
+      {
+        "id": "flat_length_ref",
+        "value": 116.168,
+        "feature": "BODY",
+        "kind": "linear",
+        "role": "size",
+        "view": "flat_pattern",
+        "note": "Reference flat length at fixed K-factor."
+      },
+      {
+        "id": "web_hole_d",
+        "value": 7,
+        "feature": "WEB",
+        "kind": "diameter",
+        "role": "size"
+      },
+      {
+        "id": "web_hole_x",
+        "value": 32,
+        "feature": "WEB",
+        "kind": "linear",
+        "role": "location",
+        "datum": "B"
+      },
+      {
+        "id": "web_hole_y",
+        "value": 26,
+        "feature": "WEB",
+        "kind": "linear",
+        "role": "location",
+        "datum": "C"
+      }
+    ],
+    "views": {
+      "min": 3,
+      "required": [
+        {
+          "type": "front",
+          "why": "Formed profile"
+        },
+        {
+          "type": "top",
+          "why": "Web hole"
+        },
+        {
+          "type": "flat_pattern",
+          "why": "Both bend lines, directions, angles and blank dimensions"
+        }
+      ]
+    },
+    "callouts": [
+      {
+        "id": "bend_direction",
+        "feature": "BODY",
+        "rule": "D2",
+        "regex": "(?:\\bUP\\b[^\\n]{0,30}(?<![\\d.])90(?:\\.0+)?(?![\\d.])|(?<![\\d.])90(?:\\.0+)?(?![\\d.])[^\\n]{0,30}\\bUP\\b)",
+        "shows": "UP 90° at each bend line"
+      }
+    ],
+    "notes": [],
+    "hole_count": 1,
+    "not_applicable": [
+      "G1",
+      "G2",
+      "G3",
+      "G4",
+      "G5",
+      "G6",
+      "G7",
+      "G8",
+      "G9"
+    ]
+  }
+}

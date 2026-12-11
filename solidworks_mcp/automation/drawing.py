@@ -615,17 +615,26 @@ class DrawingOperations:
         for k, p in dmap.items():
             if f.get(k):
                 dc.Add3(p, 30, str(f[k]), 2)
-        if model is not None:
-            mc = model.Extension.CustomPropertyManager("")
-            for k, p in mmap.items():
-                if f.get(k):
-                    mc.Add3(p, 30, str(f[k]), 2)
+        part_fields = {p: str(f[k]) for k, p in mmap.items() if f.get(k)}
+        if not part_fields:
+            return "none"
+        # Part-level fields belong in the part, but only a part this server created or opened may be
+        # changed: writing them into the user's own open part would leave it modified. In that case
+        # they go on the drawing's own properties instead.
+        if model is not None and self.doc_guard.record_for(model) is not None:
+            target, where = model.Extension.CustomPropertyManager(""), "part"
+        else:
+            target, where = dc, "drawing"
+        for p, val in part_fields.items():
+            target.Add3(p, 30, val, 2)
+        return where
 
     def _add_rev_row(self, drw, rev: str, desc: str) -> bool:
         rt = drw.GetCurrentSheet.RevisionTable
         if rt is None:
             return False
-        if not rt.AddRevision(rev):
+        rid = rt.AddRevision(rev)
+        if rid is None or rid is False or rid <= 0:     # -1 means it failed, and -1 is truthy
             return False
         row = rt.RowCount - 1
         try:
@@ -646,12 +655,15 @@ class DrawingOperations:
                 return err
             v = self._view(drw, None)
             model = v.ReferencedDocument if v else None
-            self._fill_title(drw, model, drawn_by=drawn_by, drawn_date=drawn_date, description=description,
-                             material=material, stock_size=stock_size, sponsor=sponsor, project=project,
-                             part_number=part_number, revision=revision, tolerance_x=tolerance_x)
+            where = self._fill_title(drw, model, drawn_by=drawn_by, drawn_date=drawn_date,
+                                     description=description, material=material, stock_size=stock_size,
+                                     sponsor=sponsor, project=project, part_number=part_number,
+                                     revision=revision, tolerance_x=tolerance_x)
             drw.ForceRebuild3(False)
-            note = " Part-level fields (description, material, stock size, sponsor, project, part number) " \
-                   "are stored in the part; save the part to keep them."
+            note = {"part": " Part-level fields (description, material, stock size, sponsor, project, part "
+                            "number) are stored in the part; save the part to keep them.",
+                    "drawing": " Part-level fields were stored on the drawing, not the part: the part is not "
+                               "one this server created or opened, so it was left unchanged."}.get(where, "")
             return self._result(True, "Title block updated." + note, SwErrors.swSuccess)
         except Exception as e:
             logger.error(f"Title block error: {e}\n{traceback.format_exc()}")

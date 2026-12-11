@@ -82,4 +82,5 @@ Remove-Item $tmp
 
 # 3. import check
 & $Python (Join-Path $Root "scripts\check_import.py")
+if ($LASTEXITCODE) { throw "the server failed to import; see test_output\import_check.txt" }
 Write-Host "Done. Restart Claude Desktop (SolidWorks open) and ask Claude to run self_test."

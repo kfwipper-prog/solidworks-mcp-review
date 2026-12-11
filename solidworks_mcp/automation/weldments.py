@@ -176,6 +176,9 @@ class WeldmentOperations:
         cand = os.path.join(_LIB_DIR, p.replace("/", os.sep))
         if not cand.endswith(".sldlfp"):
             cand += ".sldlfp"
+        lib = os.path.abspath(_LIB_DIR)
+        if os.path.commonpath([lib, os.path.abspath(cand)]) != lib:
+            raise ValueError("library profile must be inside the weldment profiles folder")
         if os.path.exists(cand):
             cfgs = list(self._sw_app.GetConfigurationNames(cand) or [])
             if size not in cfgs:

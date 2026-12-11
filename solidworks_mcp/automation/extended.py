@@ -487,6 +487,14 @@ class ExtendedOperations:
     # Holes
     # ------------------------------------------------------------------
 
+    def _ext_leave_sketch(self, doc):
+        """Close a sketch left open by a failed step (InsertSketch toggles, so only when one is open)."""
+        try:
+            if doc.SketchManager.ActiveSketch is not None:
+                doc.SketchManager.InsertSketch(True)
+        except Exception as e:
+            logger.debug(f"could not close the sketch: {e}")
+
     def add_hole(self, face_x: float, face_y: float, face_z: float,
                  center_x: float, center_y: float, diameter: float,
                  depth: float = 10, through_all: bool = False,
@@ -502,17 +510,22 @@ class ExtendedOperations:
                 if cbore_diameter <= diameter:
                     return self._result(False, "cbore_diameter must be larger than diameter",
                                         SwErrors.swFeatureError)
-                for step in (self.create_sketch_on_face(face_x, face_y, face_z, unit),
-                             self.draw_circle(center_x, center_y, cbore_diameter / 2, unit),
-                             self.cut_extrude(cbore_depth, False, False, unit)):
+                # one step at a time: a tuple would run all three calls before checking the first
+                for run in (lambda: self.create_sketch_on_face(face_x, face_y, face_z, unit),
+                            lambda: self.draw_circle(center_x, center_y, cbore_diameter / 2, unit),
+                            lambda: self.cut_extrude(cbore_depth, False, False, unit)):
+                    step = run()
                     if not step.get("success"):
+                        self._ext_leave_sketch(doc)
                         return self._result(False, f"Counterbore failed: {step.get('message')}",
                                             SwErrors.swFeatureError)
                 made.append(self._feature_names(doc)[-1])
-            for step in (self.create_sketch_on_face(face_x, face_y, face_z, unit),
-                         self.draw_circle(center_x, center_y, diameter / 2, unit),
-                         self.cut_extrude(depth, bool(through_all), False, unit)):
+            for run in (lambda: self.create_sketch_on_face(face_x, face_y, face_z, unit),
+                        lambda: self.draw_circle(center_x, center_y, diameter / 2, unit),
+                        lambda: self.cut_extrude(depth, bool(through_all), False, unit)):
+                step = run()
                 if not step.get("success"):
+                    self._ext_leave_sketch(doc)
                     return self._result(False, f"Hole failed: {step.get('message')}",
                                         SwErrors.swFeatureError, {"created": made})
             made.append(self._feature_names(doc)[-1])

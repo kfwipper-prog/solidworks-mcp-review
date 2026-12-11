@@ -1,0 +1,174 @@
+{
+  "id": "t2_11_flanged_spacer_inch",
+  "tier": 2,
+  "title": "Inch flanged spacer with counterbore",
+  "description": "Turn a 2.000 long spacer with a 1.750 OD flange .1875 thick, .875 OD stem, and .375 through bore. Counterbore the flange end to .625 diameter and .250 depth. Stem length follows from overall length and flange thickness.",
+  "spec": {
+    "schema": "solidworks-mcp/part-spec@1",
+    "name": "t2_11_flanged_spacer_inch",
+    "description": "Turn a 2.000 long spacer with a 1.750 OD flange .1875 thick, .875 OD stem, and .375 through bore. Counterbore the flange end to .625 diameter and .250 depth. Stem length follows from overall length and flange thickness.",
+    "units": "inch",
+    "datum": "origin",
+    "tolerance": {
+      "linear": 0.005,
+      "position": 0.01,
+      "angular": 0.5
+    },
+    "material": "AISI 1018",
+    "envelope": {
+      "size": [
+        2,
+        1.75,
+        1.75
+      ],
+      "outer_diameter": 1.75
+    },
+    "features": [
+      {
+        "id": "FL",
+        "type": "step",
+        "diameter": 1.75,
+        "length": 0.1875,
+        "axis": "x"
+      },
+      {
+        "id": "ST",
+        "type": "step",
+        "diameter": 0.875,
+        "length": 1.8125,
+        "axis": "x"
+      },
+      {
+        "id": "BORE",
+        "type": "hole",
+        "diameter": 0.375,
+        "axis": "x",
+        "positions": [
+          [
+            0,
+            0
+          ]
+        ],
+        "depth": "thru",
+        "cbore": {
+          "diameter": 0.625,
+          "depth": 0.25
+        },
+        "note": "Counterbore opens at X=0."
+      }
+    ]
+  },
+  "build": {
+    "origin": "X=0 at flange end, bore centered on X axis. A = bore axis, B = flange end face.",
+    "extra_features": [
+      {
+        "id": "BODY",
+        "type": "revolve",
+        "axis": "x",
+        "profile_x_radius": [
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0.875
+          ],
+          [
+            0.1875,
+            0.875
+          ],
+          [
+            0.1875,
+            0.4375
+          ],
+          [
+            2,
+            0.4375
+          ],
+          [
+            2,
+            0
+          ]
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "dimensions": [
+      {
+        "id": "overall",
+        "value": 2,
+        "feature": "BODY",
+        "kind": "linear",
+        "role": "size"
+      },
+      {
+        "id": "flange_thickness",
+        "value": 0.1875,
+        "feature": "FL",
+        "kind": "linear",
+        "role": "size"
+      },
+      {
+        "id": "flange_od",
+        "value": 1.75,
+        "feature": "FL",
+        "kind": "diameter",
+        "role": "size"
+      },
+      {
+        "id": "stem_od",
+        "value": 0.875,
+        "feature": "ST",
+        "kind": "diameter",
+        "role": "size"
+      },
+      {
+        "id": "bore_dia",
+        "value": 0.375,
+        "feature": "BORE",
+        "kind": "diameter",
+        "role": "size"
+      }
+    ],
+    "views": {
+      "min": 1,
+      "required": [
+        {
+          "type": "section",
+          "why": "Longitudinal section through the bore exposes the counterbore floor."
+        }
+      ]
+    },
+    "callouts": [
+      {
+        "id": "cb_size",
+        "feature": "BORE",
+        "rule": "D19",
+        "regex": "(?:CBORE|COUNTERBORE|⌴|<HOLE-SPOT>)\\s*(?:Ø|<MOD-DIAM>)?\\s*0?\\.6250*(?![\\d.])[^\\n]{0,45}(?:DEPTH|↧|<HOLE-DEPTH>)\\s*0?\\.250*(?![\\d.])",
+        "shows": "⌴ Ø.625 ↧ .250"
+      },
+      {
+        "id": "bore_thru",
+        "feature": "BORE",
+        "rule": "D19",
+        "regex": "(?:Ø|<MOD-DIAM>)\\s*0?\\.3750*\\s*THR(?:U|OUGH)\\b",
+        "shows": "Ø.375 THRU"
+      }
+    ],
+    "notes": [],
+    "hole_count": 1,
+    "not_applicable": [
+      "G1",
+      "G2",
+      "G3",
+      "G4",
+      "G5",
+      "G6",
+      "G7",
+      "G8",
+      "G9"
+    ]
+  }
+}

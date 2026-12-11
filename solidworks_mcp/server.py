@@ -40,7 +40,7 @@ from .config import get_config, save_config
 from .utils import get_solidworks_info, set_default_unit
 from .tool_catalog import apply_catalog
 from .error_help import suggest, suggest_for_result, format_fix
-from .audit import AuditLog
+from .audit import AuditLog, sanitize as _audit_sanitize
 
 # Configure logging
 config = get_config()
@@ -49,7 +49,7 @@ LOG_FILE = Path(__file__).parent / config.log_file
 logging.basicConfig(
     level=config.get_log_level_int(),
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
-    # rotate: every tool call (including execute_python code) is logged, so a plain FileHandler
+    # rotate: every tool call is logged (arguments sanitized, see _call_tool_inner), so a plain FileHandler
     # grew without limit over long sessions
     handlers=[RotatingFileHandler(LOG_FILE, maxBytes=5 * 1024 * 1024, backupCount=3, encoding='utf-8')]
 )
@@ -1122,7 +1122,7 @@ async def list_tools() -> list[Tool]:
                 "properties": {
                     "unit": {
                         "type": "string",
-                        "enum": ["mm", "inch", "m", "cm"],
+                        "enum": ["mm", "inch", "in", "cm", "m", "ft"],
                         "description": "Default unit"
                     }
                 },
@@ -1176,7 +1176,8 @@ async def _call_tool_inner(name: str, arguments: dict) -> list[TextContent]:
     result = None
     error = None
     try:
-        logger.info(f"Tool: {name}, Args: {arguments}")
+        # same redaction as the audit log: execute_python code is logged as its length and hash only
+        logger.info(f"Tool: {name}, Args: {_audit_sanitize(arguments)}")
         
         # Connection Tools
         if name == "connect_solidworks":
@@ -1645,47 +1646,69 @@ def _execute_python_enabled() -> bool:
 
 
 # Methods that close, save or re-point documents, by name (lower case). On the guarded proxies they go
-# through the same checks as the close_document / save_document tools.
+# through the same checks as the close_document / save_document tools. Any other method whose name starts
+# with one of _GUARDED_PREFIXES (SaveSilent, SaveAsCopy2, CloseAndReopen2, ...) is refused outright.
 _GUARDED_METHODS = {"closedoc", "quitdoc", "closealldocuments", "exitapp", "save", "save2", "save3", "saveas",
                     "saveas2", "saveas3", "saveas4", "savetofile3", "savebmp"}
+_GUARDED_PREFIXES = ("save", "close", "quit")
+
+
+def _is_guarded(low: str) -> bool:
+    return low in _GUARDED_METHODS or low.startswith(_GUARDED_PREFIXES)
 
 
 class GuardedCom:
     """A thin proxy over a SolidWorks COM object for execute_python. Reads and ordinary calls pass
-    through (returned objects are wrapped again, wrapped arguments are unwrapped); the close / save
-    methods named in _GUARDED_METHODS are refused unless the document guard allows them."""
+    through (returned objects, including the items of returned tuples and lists, are wrapped again;
+    wrapped arguments are unwrapped); close / save methods are refused unless the document guard allows
+    them. Names starting with "_" (the raw object, pywin32's _oleobj_) are not handed out, so the raw
+    COM object is not one attribute away. This stops mistakes, not deliberate bypasses."""
+
+    __slots__ = ("_GuardedCom__obj", "_GuardedCom__auto")
 
     def __init__(self, obj, automation):
-        object.__setattr__(self, "_obj", obj)
-        object.__setattr__(self, "_auto", automation)
+        object.__setattr__(self, "_GuardedCom__obj", obj)
+        object.__setattr__(self, "_GuardedCom__auto", automation)
 
     def __getattr__(self, name):
+        if name.startswith("_"):
+            raise AttributeError(f"{name} is not available on a guarded SolidWorks object")
         low = name.lower()
-        auto = self._auto
-        if low in _GUARDED_METHODS:
+        auto = self.__auto
+        if _is_guarded(low):
             return lambda *a, **k: _guarded_call(auto, name, low, a, k)
-        val = getattr(self._obj, name)
+        val = getattr(self.__obj, name)
         if callable(val):
             return lambda *a, **k: _wrap(val(*[_unwrap(x) for x in a],
                                              **{kk: _unwrap(v) for kk, v in k.items()}), auto)
         return _wrap(val, auto)
 
     def __setattr__(self, name, value):
-        setattr(self._obj, name, _unwrap(value))
+        if name.startswith("_"):
+            raise AttributeError(f"{name} cannot be set on a guarded SolidWorks object")
+        setattr(self.__obj, name, _unwrap(value))
 
     def __eq__(self, other):
-        return self._obj == _unwrap(other)
+        return self.__obj == _unwrap(other)
 
     __hash__ = None
 
 
 def _unwrap(x):
-    return x._obj if isinstance(x, GuardedCom) else x
+    if isinstance(x, GuardedCom):
+        return object.__getattribute__(x, "_GuardedCom__obj")
+    if isinstance(x, (tuple, list)):
+        return type(x)(_unwrap(v) for v in x)
+    return x
 
 
 def _wrap(val, auto):
-    if val is None or isinstance(val, (str, bytes, int, float, bool, tuple, list, dict)):
+    if val is None or isinstance(val, (str, bytes, int, float, bool)):
         return val
+    if isinstance(val, (tuple, list)):
+        return type(val)(_wrap(v, auto) for v in val)
+    if isinstance(val, dict):
+        return {k: _wrap(v, auto) for k, v in val.items()}
     return GuardedCom(val, auto)
 
 
@@ -1903,6 +1926,8 @@ def _get_sketch_status_handler() -> Dict:
             while feat is not None:
                 try:
                     feat_type = feat.GetTypeName2
+                    if callable(feat_type):
+                        feat_type = feat_type()
                     info["feature_count"] += 1
                     
                     if feat_type == "ProfileFeature":

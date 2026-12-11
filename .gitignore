@@ -2,6 +2,7 @@ __pycache__/
 *.pyc
 *.pyo
 *.log
+*.log.*
 *.rar
 config.local.json
 solidworks_mcp.log

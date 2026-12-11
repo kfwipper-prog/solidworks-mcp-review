@@ -48,6 +48,10 @@ def _v(obj, name, *args):
     return val(*args) if callable(val) and not hasattr(val, "_oleobj_") else val
 
 
+# swConstrainedStatus_e (same table as sketchdefine._STATUS)
+_SKETCH_STATUS = {1: "unknown", 2: "under", 3: "fully defined", 4: "over", 5: "no solution",
+                  6: "invalid solution", 7: "autosolve off"}
+
 class Batch7Operations:
     """Mixin. Uses _sketch_doc, _adv_part, _adv_done, _adv_measure, _nearest_entity, _active_drawing,
     _view, _views, _find_note, _feature_names from the other mixins."""
@@ -107,7 +111,7 @@ class Batch7Operations:
                                 f"Dimension reads {shown}, not {value} (over-defined?)",
                                 SwErrors.swSuccess if ok else SwErrors.swSketchError,
                                 {"name": dim.FullName, "value": shown, "angular": angular,
-                                 "sketch_status": {1: "under", 2: "over", 3: "fully defined"}.get(status, status)})
+                                 "sketch_status": _SKETCH_STATUS.get(status, status)})
         except Exception as e:
             logger.error(f"sketch dim error: {e}\n{traceback.format_exc()}")
             return self._result(False, f"Error: {e}", SwErrors.swSketchError)
@@ -139,7 +143,7 @@ class Batch7Operations:
             ok = added > 0 or cmd == "sgMERGEPOINTS"
             return self._result(ok, f"{relation} added" if ok else f"{relation} not added (wrong entities?)",
                                 SwErrors.swSuccess if ok else SwErrors.swSketchError,
-                                {"sketch_status": {1: "under", 2: "over", 3: "fully defined"}.get(status, status)})
+                                {"sketch_status": _SKETCH_STATUS.get(status, status)})
         except Exception as e:
             logger.error(f"sketch relation error: {e}\n{traceback.format_exc()}")
             return self._result(False, f"Error: {e}", SwErrors.swSketchError)

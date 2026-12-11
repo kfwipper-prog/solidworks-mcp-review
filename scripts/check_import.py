@@ -17,3 +17,7 @@ with open(ROOT / "test_output" / "import_check.txt", "w") as out:
     except Exception:
         out.write(traceback.format_exc())
         print(traceback.format_exc())
+        failed = True
+    else:
+        failed = False
+sys.exit(1 if failed else 0)   # the installer reads the exit code: a failed import must not say "Done."

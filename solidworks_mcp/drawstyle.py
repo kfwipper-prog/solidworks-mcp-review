@@ -167,6 +167,8 @@ def fmt_inch(v_in: float, places: int) -> str:
         s = "-" + s[2:]
     elif s.startswith("0."):
         s = s[1:]
+    if s.startswith("-") and not s.strip("-.0"):
+        s = s[1:]                     # a value that rounds to zero has no sign
     if s in ("", "-", "."):
         s = "0"
     return s
@@ -264,8 +266,14 @@ def parse_stock(stock, unit: Optional[str] = None) -> List[float]:
         return parse_stock(stock.get("size"), stock.get("unit", unit))
     if isinstance(stock, str):
         s = stock.strip()
-        is_mm = bool(re.search(r"mm\b", s, re.I)) or unit == "mm"
-        s = re.sub(r"(?i)mm|in(ch(es)?)?\b", "", s)
+        # the string's own unit marks win; the unit argument only decides bare numbers
+        if re.search(r"mm\b", s, re.I):
+            is_mm = True
+        elif re.search(r'"|\bin(ch(es)?)?\b', s, re.I):
+            is_mm = False
+        else:
+            is_mm = unit == "mm"
+        s = re.sub(r"(?i)mm|in(ch(es)?)?\b\.?", "", s)
         parts = [t for t in re.split(r"\s*[xX×]\s*", s) if t.strip()]
         vals = [_parse_len(t) for t in parts]
         return sorted(v * (1.0 if is_mm else INCH) for v in vals)
@@ -284,6 +292,8 @@ def match_stock(value_mm: float, stock_mm: List[float], used: List[bool], tol_mm
 
 # ------------------------------------------------------------------ threads
 _INCH_THREAD = re.compile(r"\b(UNC|UNF|UNEF|UN|UNS|NPT|NPTF)\b", re.I)
+# '1/4-20', '#10-32', '1 1/2-6', '.250-28': a fractional / number size and threads per inch
+_INCH_SIZE_TPI = re.compile(r"^\s*(#\s*\d+|\d+\s+\d+/\d+|\d+/\d+|\d*\.\d+)\s*-\s*\d+(\.\d+)?\b")
 _HAS_CLASS = re.compile(r"(-\s*\d[AB]\b|\b\d[AB]\b|-\s*\d[GH]\b|\b\d[gGhH]{1,2}\b)")
 
 
@@ -297,7 +307,7 @@ def thread_text(designation: str, thread_class: Optional[str], style: Optional[D
     st = HOUSE_STYLE if style is None else style
     if not d or not st.get("thread_class", False) or re.search(r"NPT", d, re.I) or _HAS_CLASS.search(d):
         return d, None
-    inch = bool(_INCH_THREAD.search(d))
+    inch = bool(_INCH_THREAD.search(d) or _INCH_SIZE_TPI.match(d))
     cls = thread_class
     warn = None
     if not cls:

@@ -142,6 +142,11 @@ class _Ctx:
             return True            # unknown level: assume it belongs to some feature
         return bool(tags - {"envelope", "datum"})
 
+    def is_origin_level(self, axis, v):
+        """The level is a datum or envelope face (it may also hold features)."""
+        tags = self.level_tags(axis, v)
+        return bool(tags and tags & {"envelope", "datum"})
+
     def is_overall(self, d):
         if self.lo is None or d.get("axis") is None:
             return False
@@ -252,6 +257,13 @@ def _location_origin(c: _Ctx, d):
     if a is None or b is None:
         return None
     fa, fb = c.is_feature_level(d["axis"], a), c.is_feature_level(d["axis"], b)
+    if fa and fb:
+        # Both ends hold a feature, but one of them may also be the datum / envelope face (a hole
+        # pattern flush with the datum edge): that end is still where the location starts from.
+        oa, ob = c.is_origin_level(d["axis"], a), c.is_origin_level(d["axis"], b)
+        if oa != ob:
+            return a if oa else b
+        return None
     if fa == fb:
         return None
     return b if fa else a

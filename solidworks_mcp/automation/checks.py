@@ -198,7 +198,9 @@ class InspectOperations:
         try:
             for f in self._walk_features(doc):
                 try:
-                    w = _byref_int()
+                    # IFeature.GetErrorCode2(out bool IsWarning): a VT_I4 byref raised a type mismatch
+                    # here, which the except below hid, so no feature error was ever reported
+                    w = win32com.client.VARIANT(pythoncom.VT_BYREF | pythoncom.VT_BOOL, False)
                     code = f.GetErrorCode2(w)
                     if code:
                         errs.append({"feature": f.Name, "error_code": code})

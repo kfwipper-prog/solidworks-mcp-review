@@ -217,6 +217,11 @@ class SolidWorksAutomation:
                 return self._result(False,
                     "SolidWorks not found. Set exe_path in config or install SolidWorks.",
                     SwErrors.swSolidWorksNotFound)
+            if not str(self._sw_exe_path).lower().endswith(".exe"):
+                # os.startfile would open any other file type with its default program
+                return self._result(False,
+                    f"exe_path must point to SLDWORKS.exe, not {self._sw_exe_path}",
+                    SwErrors.swSolidWorksNotFound)
             
             # Step 3: Launch SolidWorks
             logger.info(f"Launching SolidWorks: {self._sw_exe_path}")
@@ -328,6 +333,8 @@ class SolidWorksAutomation:
             out.append(d)
             d = d.GetNext
             guard += 1
+        if d is not None:
+            raise RuntimeError("Open-document enumeration did not finish")
         return out
 
     def _open_docs_or_none(self, app=None):
@@ -337,14 +344,24 @@ class SolidWorksAutomation:
             logger.debug(f"could not list open documents: {e}")
             return None
 
-    def _open_paths_or_none(self):
+    def _open_paths_or_none(self, exclude=None):
         """Paths of every open document, or None when they could not be listed (an unverifiable
         destination: callers must then refuse to write)."""
         docs = self._open_docs_or_none()
         if docs is None:
             return None
         try:
-            return [self._get_doc_path(d) for d in docs]
+            from ..docguard import same_instance
+            paths = []
+            for doc in docs:
+                if exclude is not None and same_instance(doc, exclude):
+                    continue
+                value = doc.GetPathName
+                path = value() if callable(value) else value
+                if not isinstance(path, str):
+                    return None
+                paths.append(path)  # the empty string is a valid unsaved document
+            return paths
         except Exception:
             return None
 
@@ -423,13 +440,24 @@ class SolidWorksAutomation:
         refusal = self._guard_refusal(doc, "close")
         if refusal is not None:
             return refusal
-        title = self._get_doc_title(doc)
         docs = self._open_docs_or_none()
         if docs is None:
-            return self._result(False, f"Not closing '{title}': the open documents could not be listed, so "
-                                f"the title cannot be checked", SwErrors.swUnknownError)
+            return self._result(False, "Not closing: the open documents could not be listed",
+                                SwErrors.swUnknownError)
         from ..docguard import same_instance
-        named = [d for d in docs if self._get_doc_title(d) == title]
+        try:
+            titles = []
+            for item in docs:
+                value = item.GetTitle
+                name = value() if callable(value) else value
+                if not isinstance(name, str) or not name.strip():
+                    raise ValueError("missing document title")
+                titles.append((item, name))
+            title = next(name for item, name in titles if same_instance(item, doc))
+        except Exception:
+            return self._result(False, "Not closing: could not verify the open document titles",
+                                SwErrors.swUnknownError)
+        named = [item for item, name in titles if name.casefold() == title.casefold()]
         if len(named) != 1 or not same_instance(named[0], doc):
             return self._result(False, f"Not closing '{title}': that title does not name exactly this "
                                 f"document", SwErrors.swUnknownError)
@@ -458,6 +486,10 @@ class SolidWorksAutomation:
         if not path:
             return self._result(False, "Document has never been saved. Provide a filepath.",
                                 SwErrors.swFileSaveError)
+        from ..docguard import write_target_problem
+        problem = write_target_problem(path, open_paths=self._open_paths_or_none(exclude=doc), overwrite=True)
+        if problem:
+            return self._result(False, problem, SwErrors.swFileSaveError)
         errs = win32com.client.VARIANT(pythoncom.VT_BYREF | pythoncom.VT_I4, 0)
         warns = win32com.client.VARIANT(pythoncom.VT_BYREF | pythoncom.VT_I4, 0)
         ok = doc.Save3(1, errs, warns)          # 1 = silent; byref args required
@@ -489,15 +521,9 @@ class SolidWorksAutomation:
         e = win32com.client.VARIANT(pythoncom.VT_BYREF | pythoncom.VT_I4, 0)
         w = win32com.client.VARIANT(pythoncom.VT_BYREF | pythoncom.VT_I4, 0)
         nothing = win32com.client.VARIANT(pythoncom.VT_DISPATCH, None)
-        try:
-            ok = bool(doc.Extension.SaveAs(path, 0, options | (2 if copy else 0), nothing, e, w))
-            code = getattr(e, "value", 0) or 0
-        except Exception as ex:
-            if copy:
-                raise
-            # older fallback kept from save_document: ModelDoc2.SaveAs(path) re-points the same way
-            logger.debug(f"Extension.SaveAs failed ({ex}); trying doc.SaveAs")
-            ok, code = bool(doc.SaveAs(path)), 0
+        ok = bool(doc.Extension.SaveAs(path, 0, options | (2 if copy else 0), nothing, e, w))
+        code = getattr(e, "value", 0) or 0
+        ok = ok and code == 0
         if ok and not copy:
             self.doc_guard.note_written(doc, doc_key(path, None))
         return ok, code, None

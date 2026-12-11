@@ -14,7 +14,7 @@ benchmark/
   replay.py     offline replay fixtures (docs/REPLAY.md)
   runner.py     Runner(build, draw): runs parts, records results, saves / loads runs
   report.py     markdown report
-  parts/        tier1 (10 basic parts), tier2 (8 medium parts)
+  parts/        tier1 (10 basic parts), tier2 (11 medium parts)
 ```
 
 ## Part files

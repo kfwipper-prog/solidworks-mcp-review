@@ -117,9 +117,11 @@ DESCRIPTIONS: Dict[str, str] = {
         "m, cm or ft. Angles stay in degrees. Returns the unit now in use."),
     "execute_python": (
         "Last resort: run Python inside the server with `sw` (the SolidWorks app), `doc` (the "
-        "active document), `automation`, win32com, math, os and json available. print() output "
-        "and a variable named `result` are returned. Prefer a dedicated tool when one exists; "
-        "the code runs with full access to the user's SolidWorks session."),
+        "active document), math, os and json available. print() output and a variable named "
+        "`result` are returned. Off unless the server was started with "
+        "SOLIDWORKS_MCP_ALLOW_EXECUTE_PYTHON=1, because raw COM access is outside the document "
+        "guard. When on, `sw` and `doc` refuse close/save calls on documents this server does "
+        "not own. Prefer a dedicated tool when one exists."),
     # Document
     "create_new_part": (
         "Create a new, unsaved part from the default part template and make it active. "
@@ -131,13 +133,16 @@ DESCRIPTIONS: Dict[str, str] = {
         "Open a .SLDPRT, .SLDASM or .SLDDRW file by full path and make it active (STEP/IGES: "
         "use import_step). Returns its title and type."),
     "save_document": (
-        "Save the active document. With filepath: Save As to that full path (folders are "
-        "created); the document then points at the new file. Without filepath: save in place, "
-        "which fails for a document that was never saved. Returns the saved path."),
+        "Save the active document, only if this server created or opened it; the user's own "
+        "open documents are always refused (use export_file for a copy). With filepath: Save As "
+        "to that full path (folders are created); the document then points at the new file. "
+        "Without filepath: save in place, only for files this server wrote. An existing "
+        ".SLDPRT/.SLDASM/.SLDDRW is never replaced unless overwrite=true, and never while it is "
+        "open. Returns the saved path."),
     "close_document": (
         "Close the ACTIVE document, optionally saving it first (save=false by default discards "
-        "unsaved changes). Only close documents this session created; never the user's own "
-        "open work. Returns what was closed."),
+        "unsaved changes). Only documents this server created or opened in this session can be "
+        "closed; the user's own documents are always refused. Returns what was closed."),
     "get_document_info": (
         "Title, saved path (or 'Not saved') and type (Part/Assembly/Drawing) of the active "
         "document. Read-only."),

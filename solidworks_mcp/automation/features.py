@@ -373,12 +373,12 @@ class FeatureOperations:
             # Method 3: FeatureExtrusion3 (some SW versions)
             if feat is None:
                 try:
-                    feat = doc.FeatureManager.FeatureExtrusion3(
+                    feat = doc.FeatureManager.FeatureExtrusion3(   # 23 arguments
                         True, False, bool(reverse), end_cond, 0,
                         depth_m, 0,
                         False, False, False, False,
                         0.0, 0.0,
-                        False, False, False,
+                        bool(flip_offset), False, False, False,   # OffsetReverse1/2, TranslateSurface1/2
                         True, True, True,
                         0, 0.0, False
                     )
