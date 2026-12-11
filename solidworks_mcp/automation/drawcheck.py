@@ -55,6 +55,112 @@ _STD_SCALES = [10, 5, 4, 3, 2, 1.5, 1, 0.75, 0.5, 1 / 3, 0.25, 0.2, 0.125, 0.1, 
                0.01]
 
 
+# ---------------------------------------------------------------- hole tables (pure helpers)
+_NUM_RE = r"(?<![\w.])(\d*\.\d+|\d+)(?![\w])"
+
+
+def _hole_table_columns(headers):
+    """Which columns of a hole table hold the tag, X, Y and size, from its header texts.
+    Without a SIZE header, size columns are the ones that are not TAG, X, Y or QTY: the X/Y
+    location columns are never read as sizes."""
+    tag = x = y = None
+    size, other = [], []
+    for c, h in enumerate(headers):
+        u = re.sub(r"\s+", " ", _plain(str(h or "")).upper()).strip()
+        if "SIZE" in u or "DESCRIPTION" in u:
+            size.append(c)
+        elif "TAG" in u:
+            tag = c if tag is None else tag
+        elif re.fullmatch(r"X( LOC(ATION)?)?|X[ -]?COORD(INATE)?", u):
+            x = c if x is None else x
+        elif re.fullmatch(r"Y( LOC(ATION)?)?|Y[ -]?COORD(INATE)?", u):
+            y = c if y is None else y
+        elif u in ("QTY", "QUANTITY", "COUNT", "") or u.startswith("QTY"):
+            continue
+        else:
+            other.append(c)
+    return {"tag": tag, "x": x, "y": y, "size": size or other}
+
+
+def _first_num(text):
+    m = re.search(_NUM_RE, _plain(str(text or "")).replace("−", "-"))
+    if not m:
+        return None
+    neg = re.search(r"-\s*" + re.escape(m.group(1)), _plain(str(text or "")).replace("−", "-"))
+    v = float(m.group(1))
+    return -v if neg else v
+
+
+def _parse_hole_table(cells, to_m):
+    """Rows of one hole table from its cell texts (cells[0] is the header row):
+    [{"tag", "x", "y" (m, None when the column is missing or empty), "sizes" (m)}]."""
+    if not cells:
+        return []
+    cols = _hole_table_columns(cells[0])
+    rows = []
+    for r in cells[1:]:
+        def cell(c):
+            return r[c] if c is not None and c < len(r) else ""
+        sizes = []
+        for c in cols["size"]:
+            for num in re.findall(_NUM_RE, re.sub(r"[Ø⌀∅#]", " ", _plain(str(cell(c))))):
+                sizes.append(round(float(num) * to_m, 6))
+        x, y = _first_num(cell(cols["x"])), _first_num(cell(cols["y"]))
+        rows.append({"tag": _plain(str(cell(cols["tag"]))).strip(),
+                     "x": None if x is None else x * to_m, "y": None if y is None else y * to_m,
+                     "sizes": sizes})
+    return rows
+
+
+def _size_ok(row, r):
+    """A row's size list matches a circle of model radius r (unknown either side: no veto)."""
+    if r is None or not row.get("sizes"):
+        return True
+    d = 2 * r
+    return any(abs(d - s) <= max(3e-5, 0.002 * d) for s in row["sizes"])
+
+
+def _match_table(rows, circles, scale, tol=3e-4):
+    """Match hole-table rows to circles of one view by position.
+
+    rows: [{"x", "y" (m, model distances from the table's origin), "sizes"}]; circles: [((x, y) sheet
+    m, model radius or None)]. The table's origin and axis directions on the sheet are unknown, so
+    every (anchor row, circle) pair and axis sign proposes a placement; the placement that puts the
+    most rows on a circle of the right size wins. Returns (indices of matched circles, rows placed).
+    A placement tied with a different one is ambiguous and matches nothing, and a single-row table
+    only matches when one circle on the view could be its hole."""
+    pts = [r for r in rows if r.get("x") is not None and r.get("y") is not None]
+    if not pts or not circles:
+        return set(), 0
+    best, best_n, tied = None, 0, False
+    for sx in (1, -1):
+        for sy in (1, -1):
+            for a in pts[:3]:
+                for (cx, cy), cr in circles:
+                    if not _size_ok(a, cr):
+                        continue
+                    ox, oy = cx - sx * a["x"] * scale, cy - sy * a["y"] * scale
+                    used = set()
+                    for rw in pts:
+                        px, py = ox + sx * rw["x"] * scale, oy + sy * rw["y"] * scale
+                        for j, ((qx, qy), qr) in enumerate(circles):
+                            if j not in used and abs(qx - px) <= tol and abs(qy - py) <= tol and _size_ok(rw, qr):
+                                used.add(j)
+                                break
+                    n = len({(round(circles[j][0][0], 5), round(circles[j][0][1], 5)) for j in used})
+                    if n > best_n:
+                        best, best_n, tied = used, n, False
+                    elif n == best_n and n and best is not None:
+                        same = {(round(circles[j][0][0], 5), round(circles[j][0][1], 5)) for j in used} == \
+                               {(round(circles[j][0][0], 5), round(circles[j][0][1], 5)) for j in best}
+                        tied = tied or not same
+    if best is None or tied:
+        return set(), 0
+    if best_n < len(pts) and best_n < 2:
+        return set(), 0
+    return best, best_n
+
+
 class _Hs(list):
     """Text heights of an annotation; .angles holds the text angles (rad) in the same order."""
     angles = ()
@@ -763,39 +869,93 @@ class DrawingCheckOperations:
             logger.debug(traceback.format_exc())
         return out
 
-    def _dc_hole_tables(self, drw, to_m):
-        """Hole sizes (m) listed in the SIZE column of the sheet's hole tables, as {"*": set()}
-        (SolidWorks keeps hole tables on the sheet, not on the view they were made from)."""
+    @staticmethod
+    def _dc_disp(x):
+        if hasattr(x, "_oleobj_") or hasattr(x, "Name"):
+            return x
+        import win32com.client as _wc
+        return _wc.Dispatch(x)
+
+    def _dc_view_sheets(self, drw):
+        """{view name: sheet name} from the drawing's views per sheet; empty when unreadable."""
         out = {}
-        tabs = []
+        try:
+            for vs in drw.GetViews or []:
+                vs = [self._dc_disp(x) for x in vs]
+                if not vs:
+                    continue
+                for v in vs[1:]:
+                    out[v.Name] = vs[0].Name
+        except Exception:
+            logger.debug(traceback.format_exc())
+        return out
+
+    def _dc_hole_table_list(self, drw, to_m):
+        """Every hole table on every sheet: [{"sheet": sheet name or None, "rows": _parse_hole_table}]
+        (SolidWorks keeps hole tables on the sheet, not on the view they were made from)."""
+        found = []
         try:                                   # every sheet: a big table may sit on sheet 2
             for vs in drw.GetViews or []:
                 try:
-                    import win32com.client as _wc
-                    sv = vs[0] if hasattr(vs[0], "_oleobj_") else _wc.Dispatch(vs[0])
-                    tabs += list(sv.GetTableAnnotations or [])
+                    sv = self._dc_disp(vs[0])
+                    found += [(sv.Name, t) for t in (sv.GetTableAnnotations or [])]
                 except Exception:
                     pass
         except Exception:
             pass
-        if not tabs:
+        if not found:
             try:
-                tabs = list(drw.GetFirstView.GetTableAnnotations or [])
+                found = [(None, t) for t in (drw.GetFirstView.GetTableAnnotations or [])]
             except Exception:
-                return out
-        for t in tabs:
+                return []
+        out = []
+        for sheet, t in found:
             try:
                 if int(t.Type) != 1:          # swTableAnnotation_HoleChart
                     continue
                 nr, nc = int(t.RowCount), int(t.ColumnCount)
-                cols = [c for c in range(nc) if "SIZE" in _plain(str(t.Text(0, c))).upper()] or list(range(nc))
-                nums = out.setdefault("*", set())
-                for r in range(1, nr):
-                    for c in cols:
-                        for num in re.findall(r"(?<![\w.])(\d*\.\d+|\d+)(?![\w])", _plain(str(t.Text(r, c)))):
-                            nums.add(round(float(num) * to_m, 5))
+                cells = [[str(t.Text(r, c)) for c in range(nc)] for r in range(nr)]
+                out.append({"sheet": sheet, "rows": _parse_hole_table(cells, to_m)})
             except Exception:
                 logger.debug(traceback.format_exc())
+        return out
+
+    def _dc_hole_tables(self, drw, to_m):
+        """Hole sizes (m) listed in the size column of the drawing's hole tables, as {"*": set()}."""
+        nums = set()
+        for t in self._dc_hole_table_list(drw, to_m):
+            for r in t["rows"]:
+                nums |= {round(v, 5) for v in r["sizes"]}
+        return {"*": nums} if nums else {}
+
+    def _dc_tabled_circles(self, drw, to_m, views):
+        """{view name: set of sheet centres (rounded) that a hole table locates}. Each table's rows are
+        matched by position to the circles of the views on its own sheet; the view where most rows
+        land is the table's view, and only the circles matched there are located by it."""
+        tables = self._dc_hole_table_list(drw, to_m)
+        if not tables:
+            return {}
+        sheet_of = self._dc_view_sheets(drw)
+        out = {}
+        for t in tables:
+            cands = []
+            for v in views:
+                if t["sheet"] is not None and sheet_of and sheet_of.get(v.Name) != t["sheet"]:
+                    continue
+                try:
+                    circ = [(tuple(c["cs"][:2]), c.get("r")) for c in self._pd_view_items(v) if c["kind"] == "circle"]
+                    sc = float(_v(v, "ScaleDecimal") or 1)
+                except Exception:
+                    continue
+                idx, n = _match_table(t["rows"], circ, sc)
+                if n:
+                    cands.append((n, v.Name, {(round(circ[j][0][0], 4), round(circ[j][0][1], 4)) for j in idx}))
+            if not cands:
+                continue
+            cands.sort(key=lambda c: -c[0])
+            if len(cands) > 1 and cands[1][0] == cands[0][0]:
+                continue                       # two views fit equally well: locate nothing
+            out.setdefault(cands[0][1], set()).update(cands[0][2])
         return out
 
     # ------------------------------------------------------------------ final (held-back) rules
@@ -803,7 +963,8 @@ class DrawingCheckOperations:
         """Rules fix_drawing never optimises for, so a final check can't be gamed by moving text:
         - text_mismatch: a dimension whose displayed number is not the model value (overridden text)
         - unlocated_hole: a circle seen end-on with no dimension line lined up with its centre
-          both ways (circles concentric with the view's largest circle are datums and exempt)."""
+          both ways. A hole table locates only the circles its rows land on, by position, in its own
+          view; in a turned part's end view, circles concentric with the outline circle are exempt."""
         unit = self._lin_unit(drw)
         to_m = _UNIT_M.get(unit, 0.001)
         out = []
@@ -835,24 +996,28 @@ class DrawingCheckOperations:
                     [c["name"] for c in chain], chain[0]["boxes"][0] if chain[0]["boxes"] else (0, 0, 0, 0),
                     "locate related features from one datum (baseline) unless the stack-up doesn't matter")
 
-        tables = self._dc_hole_tables(drw, to_m)
-        for v in self._views(drw):
+        views = self._views(drw)
+        tabled = {}
+        try:
+            tabled = self._dc_tabled_circles(drw, to_m, views)
+        except Exception:
+            logger.debug(traceback.format_exc())
+        for v in views:
             try:
-                circ = [it for it in self._pd_view_items(v) if it["kind"] == "circle"]
-                tabled = tables.get("*", set())
-                if tabled:
-                    # a hole table on this view locates (X/Y columns) the holes whose size it lists
-                    circ = [c for c in circ if not any(abs(2 * c.get("r", -1) - t) < 3e-5 for t in tabled)]
+                allc = [it for it in self._pd_view_items(v) if it["kind"] == "circle"]
+                # a hole table locates (X/Y columns) the circles its rows land on in this view, and the
+                # circles concentric with them (counterbores, countersinks)
+                located = tabled.get(v.Name, set())
+                circ = [c for c in allc if (round(c["cs"][0], 4), round(c["cs"][1], 4)) not in located]
                 if not circ:
                     continue
-                ol = tuple(v.GetOutline)
-                big = ((ol[0] + ol[2]) / 2, (ol[1] + ol[3]) / 2)     # a turned part's axis: its own datum
+                axis = self._dc_turned_axis(v, allc)    # a turned part's axis: its own datum
                 lines = [ln for d in dims if d["view"] == v.Name for ln in d["lines"]]
                 seen = set()
                 for c in circ:
                     cx, cy = c["cs"][0], c["cs"][1]
                     key = (round(cx, 4), round(cy, 4))
-                    if key in seen or math.dist((cx, cy), big) < 5e-4:
+                    if key in seen or (axis is not None and math.dist((cx, cy), axis) < 5e-4):
                         continue
                     seen.add(key)
                     vert = any(abs(p[0] - q[0]) < 1e-5 and abs(p[0] - cx) < 2e-4 for p, q in lines)
@@ -865,6 +1030,24 @@ class DrawingCheckOperations:
                 logger.debug(traceback.format_exc())
                 self._dc_skip("unlocated_hole")   # the check did not run: reported, never a pass
         return out
+
+    def _dc_turned_axis(self, v, circles):
+        """Sheet centre of a turned part's axis in an end view: the centre of the view's largest circle,
+        when that circle is the part's outline (it spans most of the view). None otherwise, so a hole
+        that merely sits at the middle of a plate is never exempt."""
+        sized = [c for c in circles if c.get("r")]
+        if not sized:
+            return None
+        big = max(sized, key=lambda c: c["r"])
+        try:
+            sc = float(_v(v, "ScaleDecimal") or 1)
+            ol = tuple(v.GetOutline)
+            span = min(ol[2] - ol[0], ol[3] - ol[1])
+        except Exception:
+            return None
+        if span <= 0 or 2 * big["r"] * sc < 0.8 * span:
+            return None
+        return (big["cs"][0], big["cs"][1])
 
     @fast_call
     def check_drawing(self, render: bool = False, output_path: str = None, final: bool = False) -> Dict:

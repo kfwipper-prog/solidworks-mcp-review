@@ -37,7 +37,7 @@ Held back from the fix loop, only with `check_drawing(final=True)`:
 | Kind | Rule | Severity | Check |
 |---|---|---|---|
 | text_mismatch | D5 | error | displayed number differs from the model value (overridden text) |
-| unlocated_hole | D2 | error | a hole not located both ways by dimension lines through its centre |
+| unlocated_hole | D2 | error | a hole not located both ways by dimension lines through its centre or by a hole-table row that lands on it in its own view (a turned part's axis in an end view is exempt) |
 | chain_stackup | D6 | warning | locations chained end to end, so their tolerances add up |
 
 `fix_drawing` adds missing centre marks, then moves flagged text to the nearby spot with the fewest
