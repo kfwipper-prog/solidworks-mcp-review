@@ -76,7 +76,13 @@ Value matching cannot tell two identical Ø6 holes apart. A part whose `expected
 | `location` | a linear dimension attached to the feature **and** the datum's entity, or a tagged hole-table row from an origin on that datum, shows `nominal` on `axis` |
 | `count` | the nX shown equals the model's observed count, which equals `nominal` |
 
-A value match without attachment evidence is *not measured*, never met. Each requirement records
+A value match without attachment evidence is *not measured*, never met. Only reader-visible
+evidence counts: a dimension whose display text disagrees with its own raw value (overridden text)
+fails, two controlling callouts on one feature that disagree are a conflict naming both annotations
+(a REF dimension, flagged or shown in parentheses or with REF, is not controlling), a hole-table
+row with no visible tag sizes and locates nothing (a combined-tag row can size the holes it lists),
+and a view that shows the wrong configuration fails even when another view's configuration was
+not read, with the unread views listed as missing evidence. Each requirement records
 feature, configuration, datum, axis, nominal, units and tolerance. The offline plate benchmark
 (`tests/offline/test_plate_benchmark.py`, SYNTHETIC) keeps its brief and answer key in
 `tests/offline/fixtures/plate/`, outside production code. `triage.diagnose(score)` lists findings
