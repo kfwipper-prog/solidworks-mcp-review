@@ -513,9 +513,11 @@ class DrawingOperations2:
             return self._result(False, f"Error: {e}", SwErrors.swFeatureError)
 
     # ------------------------------------------------------------------ export pack
-    def export_pack(self, folder: str, name: str = None, formats: List[str] = None) -> Dict:
+    def export_pack(self, folder: str, name: str = None, formats: List[str] = None,
+                    overwrite: bool = False) -> Dict:
         """From the active drawing: PDF and DXF of the drawing and STEP of the part/assembly it
-        shows, into one folder (copies; nothing is saved or changed)."""
+        shows, into one folder (copies; nothing is saved or changed). If any of the files already
+        exists, nothing is written unless overwrite=True."""
         try:
             drw, err = self._active_drawing()
             if err:
@@ -526,13 +528,23 @@ class DrawingOperations2:
             if bad:
                 return self._result(False, f"Unsupported format(s) {bad}; use {sorted(allowed)}",
                                     SwErrors.swInvalidInput)
-            os.makedirs(folder, exist_ok=True)
             views = self._views(drw)
             model = _v(views[0], "ReferencedDocument") if views else None
             base = name or os.path.splitext(drw.GetTitle.split(" - ")[0])[0]
             if os.path.basename(base) != base or base in (".", ".."):
                 return self._result(False, f"name '{base}' must be a file name without folders; put the folder "
                                     f"in 'folder'", SwErrors.swInvalidInput)
+            # all or nothing: a pack that half-replaces an older one is worse than none
+            from ..docguard import existing_targets
+            clash = [] if overwrite else \
+                existing_targets(os.path.join(folder, f"{base}.{f.upper()}") for f in formats)
+            if clash:
+                names = ", ".join(os.path.basename(c) for c in clash)
+                return self._result(False, f"{len(clash)} file(s) already exist in {folder} ({names}); nothing "
+                                    "was exported. Use another folder or name, or pass overwrite=true only if "
+                                    "the user said these files may be replaced.", SwErrors.swFileSaveError,
+                                    {"existing": clash})
+            os.makedirs(folder, exist_ok=True)
             out, failed = [], []
             for fmt in formats:
                 doc = model if fmt in ("step", "stp", "igs", "x_t", "stl") else drw
@@ -540,7 +552,7 @@ class DrawingOperations2:
                     failed.append(fmt)
                     continue
                 path = os.path.join(folder, f"{base}.{fmt.upper()}")
-                ok, _code, refusal = self._save_as(doc, path, copy=True)   # silent | copy
+                ok, _code, refusal = self._save_as(doc, path, copy=True, overwrite=overwrite)
                 if refusal is None and ok and os.path.exists(path):
                     out.append({"path": path, "bytes": os.path.getsize(path)})
                 else:

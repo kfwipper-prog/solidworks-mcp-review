@@ -179,7 +179,7 @@ class ExtendedOperations:
         """Export a copy of the active document. Format comes from the extension:
         .STEP/.STP, .IGS, .STL, .3MF, .X_T (parts/assemblies); .PDF, .DXF, .DWG (drawings);
         .SLDPRT/.SLDASM/.SLDDRW for a native copy (the open document stays as it is).
-        An existing native SolidWorks file is never replaced unless overwrite=True."""
+        An existing file (native or export: PDF, STEP, DXF, ...) is never replaced unless overwrite=True."""
         try:
             doc, err = self.get_active_doc()
             if err:

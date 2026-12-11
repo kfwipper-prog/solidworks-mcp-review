@@ -679,7 +679,9 @@ class ModelToolsOperations:
         try:
             if not hasattr(self, "capture_view"):
                 return None
-            r = self.capture_view(document=doc.GetTitle, views="isometric", output_path=path)
+            # the snapshot folder is this server's own: a snapshot taken again under the same label
+            # replaces its earlier picture
+            r = self.capture_view(document=doc.GetTitle, views="isometric", output_path=path, overwrite=True)
             return path if r.get("success") and os.path.exists(path) else None
         except Exception:
             return None

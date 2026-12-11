@@ -212,7 +212,8 @@ def test_write_target_problem(tmp_path):
     assert write_target_problem(str(f), own_path=str(f)) is None
     step = tmp_path / "a.step"
     step.write_text("x")
-    assert write_target_problem(str(step)) is None          # exports may be regenerated
+    assert "already exists" in write_target_problem(str(step))   # exports are not replaced silently either
+    assert write_target_problem(str(step), overwrite=True) is None
     assert "open in SolidWorks" in write_target_problem(str(step), open_paths=[str(step)])
 
 
