@@ -23,6 +23,14 @@ Records are tied to the document *instance* (COM identity), not to its path or t
 different instance reopened under the same path or title never inherits an old record. Records of
 documents that are no longer open are dropped whenever the server lists the open documents.
 
+Cleanup after a failed call: ``begin_call()`` marks the start of each tool call, and
+``made_this_call()`` lists the documents registered since then (newest first). When a tool fails
+partway, the server closes exactly those, so an unfinished drawing or a part it opened only for
+the call does not stay behind. Documents from earlier calls (scratch parts the user is still working
+on) and every document the server does not own are never touched. A tool that deliberately leaves
+its work open on a failed result (e.g. a drawing that was built but could not be saved) calls
+``keep(doc)``.
+
 There is no override flag: a caller cannot turn the guard off.
 """
 
@@ -67,6 +75,7 @@ class DocRecord:
     key: str                          # key when registered
     serial: int
     written: Set[str] = field(default_factory=set)   # files this server wrote by Save As / Save
+    keep: bool = False                # left open on purpose even if the call fails
 
     def describe(self) -> str:
         return "created by this server" if self.kind == SCRATCH else "opened from disk by this server"
@@ -78,6 +87,8 @@ class DocGuard:
     def __init__(self):
         self.records: List[DocRecord] = []
         self._serial = itertools.count(1)
+        self._last_serial = 0
+        self._call_floor: Optional[int] = None    # first serial of the current tool call
 
     # ---------------------------------------------------------------- registration
     def register_created(self, doc, key: str = "") -> Optional[DocRecord]:
@@ -93,7 +104,8 @@ class DocGuard:
         if rec is not None:
             # never upgrade: a document first seen as opened stays opened
             return rec
-        rec = DocRecord(instance=doc, kind=kind, key=key or "", serial=next(self._serial))
+        self._last_serial = next(self._serial)
+        rec = DocRecord(instance=doc, kind=kind, key=key or "", serial=self._last_serial)
         self.records.append(rec)
         return rec
 
@@ -108,6 +120,28 @@ class DocGuard:
         rec = self.record_for(doc)
         if rec is not None and key and not key.startswith("title:"):
             rec.written.add(key)
+
+    def keep(self, doc) -> None:
+        """Leave this document open even if the current call fails (its result says it is open)."""
+        rec = self.record_for(doc)
+        if rec is not None:
+            rec.keep = True
+
+    # ---------------------------------------------------------------- per-call bookkeeping
+    def begin_call(self) -> None:
+        """A tool call starts: documents registered from now on belong to this call."""
+        self._call_floor = self._last_serial + 1
+
+    def end_call(self) -> None:
+        self._call_floor = None
+
+    def made_this_call(self) -> List[DocRecord]:
+        """Records registered since begin_call(), newest first (a drawing before the model it shows),
+        without those marked keep. Outside a call: none, so nothing can be cleaned up by mistake."""
+        if self._call_floor is None:
+            return []
+        recs = [r for r in self.records if r.serial >= self._call_floor and not r.keep]
+        return sorted(recs, key=lambda r: -r.serial)
 
     def forget(self, doc) -> None:
         self.records = [r for r in self.records if not same_instance(r.instance, doc)]

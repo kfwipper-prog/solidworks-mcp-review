@@ -1436,13 +1436,22 @@ async def _call_tool_inner(name: str, arguments: dict) -> list[TextContent]:
             result = sw_automation._result(False, f"Unknown tool: {name}", SwErrors.swUnknownError)
         
         logger.info(f"Result: success={result['success']}")
+        if isinstance(result, dict) and not result.get("success"):
+            closed = _cleanup_failed_call()
+            if closed:
+                result["message"] = f"{result.get('message', '')}{_cleanup_note(closed)}"
+                if result.get("data") is None:
+                    result["data"] = {}
+                if isinstance(result["data"], dict):
+                    result["data"]["closed_after_failure"] = closed
         return [TextContent(type="text", text=format_result(result, name))]
         
     except Exception as e:
         error = e
         logger.error(f"Tool error: {e}\n{traceback.format_exc()}")
         fix = format_fix(suggest(f"{type(e).__name__}: {e}", None, name))
-        return [TextContent(type="text", text=f"[ERROR] {e}" + (f"\n{fix}" if fix else ""))]
+        note = _cleanup_note(_cleanup_failed_call())
+        return [TextContent(type="text", text=f"[ERROR] {e}{note}" + (f"\n{fix}" if fix else ""))]
 
     finally:
         audit_log.record(name, arguments, result, time.perf_counter() - started, error)
@@ -1458,6 +1467,8 @@ async def call_tool(name: str, arguments: dict) -> list[TextContent]:
         return [TextContent(type="text", text="[ERROR] 'force' is not accepted: the document guard cannot be "
                             "switched off by a tool call. Only documents this server created or opened can be "
                             "closed or saved; export_file a copy of the user's document instead.")]
+    if _guard_active():
+        doc_guard.begin_call()       # documents registered from here on belong to this call
     _guard_before()
     try:
         if isinstance(sw_automation, SolidWorksAutomation) and sw_automation._sw_app is not None:
@@ -1466,6 +1477,8 @@ async def call_tool(name: str, arguments: dict) -> list[TextContent]:
         return await _call_tool_inner(name, arguments)
     finally:
         _guard_after(name)
+        if _guard_active():
+            doc_guard.end_call()
 
 
 # ============================================================================
@@ -1486,6 +1499,25 @@ def _running_app():
 def _guard_active() -> bool:
     # tests swap sw_automation for a stand-in; the guard only runs against the real class
     return isinstance(sw_automation, SolidWorksAutomation) and sw_automation._doc_guard is doc_guard
+
+
+def _cleanup_failed_call() -> list:
+    """A tool failed: close what this call itself created or opened (docguard.made_this_call), never
+    anything else. Returns the closed titles."""
+    if not _guard_active():
+        return []
+    try:
+        return sw_automation._cleanup_failed_call()
+    except Exception as e:  # cleanup must never hide the tool's own error
+        logger.debug(f"cleanup after failure failed: {e}")
+        return []
+
+
+def _cleanup_note(closed) -> str:
+    if not closed:
+        return ""
+    return (f" (closed {len(closed)} unfinished document(s) this call had created or opened: "
+            f"{', '.join(closed)}; nothing else was touched)")
 
 
 def _guard_before():
