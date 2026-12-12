@@ -1,0 +1,252 @@
+{
+ "schema": "solidworks-mcp/layout@1",
+ "id": "pair_overlap",
+ "synthetic": true,
+ "description": "a width dimension and a note on the same spot above the view",
+ "sheet": {
+  "size_mm": [
+   297.0,
+   210.0
+  ]
+ },
+ "views": [
+  {
+   "name": "Drawing View1",
+   "outline_mm": [
+    60.0,
+    70.0,
+    180.0,
+    140.0
+   ],
+   "scale": 1
+  }
+ ],
+ "geometry": {
+  "segments_mm": [
+   [
+    60.0,
+    70.0,
+    180.0,
+    70.0
+   ],
+   [
+    180.0,
+    70.0,
+    180.0,
+    140.0
+   ],
+   [
+    180.0,
+    140.0,
+    60.0,
+    140.0
+   ],
+   [
+    60.0,
+    140.0,
+    60.0,
+    70.0
+   ]
+  ],
+  "circles_mm": []
+ },
+ "items": [
+  {
+   "name": "D1@Drawing View1",
+   "view": "Drawing View1",
+   "kind": "dimension",
+   "type": 2,
+   "value_mm": 120,
+   "axis": "x",
+   "text": "120",
+   "height_mm": 3.5,
+   "position_mm": [
+    120.0,
+    152.5
+   ],
+   "boxes_mm": [
+    [
+     116.745,
+     150.75,
+     123.255,
+     154.25
+    ]
+   ],
+   "lines_mm": [
+    {
+     "role": "ext",
+     "points": [
+      60.0,
+      141.0,
+      60.0,
+      151.5
+     ]
+    },
+    {
+     "role": "ext",
+     "points": [
+      180.0,
+      141.0,
+      180.0,
+      151.5
+     ]
+    },
+    {
+     "role": "dim",
+     "points": [
+      60.0,
+      150.0,
+      180.0,
+      150.0
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Note1@Drawing View1",
+   "view": "Drawing View1",
+   "kind": "note",
+   "type": 0,
+   "axis": null,
+   "text": "BREAK EDGES",
+   "height_mm": 3.5,
+   "position_mm": [
+    121.0,
+    152.5
+   ],
+   "boxes_mm": [
+    [
+     109.065,
+     150.75,
+     132.935,
+     154.25
+    ]
+   ],
+   "lines_mm": [
+    {
+     "role": "leader",
+     "points": [
+      132.935,
+      152.5,
+      150.0,
+      140.0
+     ]
+    }
+   ]
+  },
+  {
+   "name": "TITLE@Sheet1",
+   "kind": "title_block",
+   "type": 0,
+   "text": "BRACKET",
+   "height_mm": 3.0,
+   "position_mm": [
+    218.51,
+    28.0
+   ],
+   "boxes_mm": [
+    [
+     212.0,
+     26.5,
+     225.02,
+     29.5
+    ]
+   ]
+  },
+  {
+   "name": "DWG NO@Sheet1",
+   "kind": "title_block",
+   "type": 0,
+   "text": "SW-0001",
+   "height_mm": 3.0,
+   "position_mm": [
+    218.51,
+    20.0
+   ],
+   "boxes_mm": [
+    [
+     212.0,
+     18.5,
+     225.02,
+     21.5
+    ]
+   ]
+  },
+  {
+   "name": "SCALE@Sheet1",
+   "kind": "title_block",
+   "type": 0,
+   "text": "SCALE 1:1",
+   "height_mm": 3.0,
+   "position_mm": [
+    220.37,
+    12.0
+   ],
+   "boxes_mm": [
+    [
+     212.0,
+     10.5,
+     228.74,
+     13.5
+    ]
+   ]
+  },
+  {
+   "name": "REV@Sheet1",
+   "kind": "title_block",
+   "type": 0,
+   "text": "REV A",
+   "height_mm": 3.0,
+   "position_mm": [
+    266.65,
+    12.0
+   ],
+   "boxes_mm": [
+    [
+     262.0,
+     10.5,
+     271.3,
+     13.5
+    ]
+   ]
+  },
+  {
+   "name": "SHEET@Sheet1",
+   "kind": "title_block",
+   "type": 0,
+   "text": "SHEET 1 OF 1",
+   "height_mm": 3.0,
+   "position_mm": [
+    273.16,
+    20.0
+   ],
+   "boxes_mm": [
+    [
+     262.0,
+     18.5,
+     284.32,
+     21.5
+    ]
+   ]
+  },
+  {
+   "name": "GeneralNote@Sheet1",
+   "kind": "title_block",
+   "type": 0,
+   "text": "UNITS: MILLIMETERS. TOLERANCES UNLESS OTHERWISE SPECIFIED: X.X ±0.1. INTERPRET DIMENSIONS AND TOLERANCES PER ASME Y14.5-2018",
+   "height_mm": 3.5,
+   "position_mm": [
+    50.0,
+    11.75
+   ],
+   "boxes_mm": [
+    [
+     10.0,
+     10.0,
+     90.0,
+     13.5
+    ]
+   ]
+  }
+ ]
+}

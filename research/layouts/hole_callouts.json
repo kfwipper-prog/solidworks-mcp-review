@@ -1,0 +1,328 @@
+{
+ "schema": "solidworks-mcp/layout@1",
+ "id": "hole_callouts",
+ "synthetic": true,
+ "description": "four hole callouts piled up past the view's top-right corner, leaders crossing",
+ "sheet": {
+  "size_mm": [
+   297.0,
+   210.0
+  ]
+ },
+ "views": [
+  {
+   "name": "Drawing View1",
+   "outline_mm": [
+    60.0,
+    70.0,
+    180.0,
+    140.0
+   ],
+   "scale": 1
+  }
+ ],
+ "geometry": {
+  "segments_mm": [
+   [
+    60.0,
+    70.0,
+    180.0,
+    70.0
+   ],
+   [
+    180.0,
+    70.0,
+    180.0,
+    140.0
+   ],
+   [
+    180.0,
+    140.0,
+    60.0,
+    140.0
+   ],
+   [
+    60.0,
+    140.0,
+    60.0,
+    70.0
+   ]
+  ],
+  "circles_mm": [
+   [
+    80.0,
+    90.0,
+    3.0
+   ],
+   [
+    110.0,
+    90.0,
+    3.0
+   ],
+   [
+    140.0,
+    90.0,
+    3.0
+   ],
+   [
+    80.0,
+    120.0,
+    3.0
+   ],
+   [
+    110.0,
+    120.0,
+    3.0
+   ],
+   [
+    140.0,
+    120.0,
+    3.0
+   ]
+  ]
+ },
+ "items": [
+  {
+   "name": "Note1@Drawing View1",
+   "view": "Drawing View1",
+   "kind": "note",
+   "type": 0,
+   "axis": null,
+   "text": "2X Ø6 THRU",
+   "height_mm": 3.5,
+   "position_mm": [
+    182.0,
+    146.0
+   ],
+   "boxes_mm": [
+    [
+     171.15,
+     144.25,
+     192.85,
+     147.75
+    ]
+   ],
+   "lines_mm": [
+    {
+     "role": "leader",
+     "points": [
+      171.15,
+      146.0,
+      83.0,
+      90.0
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Note2@Drawing View1",
+   "view": "Drawing View1",
+   "kind": "note",
+   "type": 0,
+   "axis": null,
+   "text": "Ø6 THRU",
+   "height_mm": 3.5,
+   "position_mm": [
+    182.0,
+    143.0
+   ],
+   "boxes_mm": [
+    [
+     174.405,
+     141.25,
+     189.595,
+     144.75
+    ]
+   ],
+   "lines_mm": [
+    {
+     "role": "leader",
+     "points": [
+      174.405,
+      143.0,
+      113.0,
+      90.0
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Note3@Drawing View1",
+   "view": "Drawing View1",
+   "kind": "note",
+   "type": 0,
+   "axis": null,
+   "text": "M5X0.8 - 6H",
+   "height_mm": 3.5,
+   "position_mm": [
+    182.0,
+    140.0
+   ],
+   "boxes_mm": [
+    [
+     170.065,
+     138.25,
+     193.935,
+     141.75
+    ]
+   ],
+   "lines_mm": [
+    {
+     "role": "leader",
+     "points": [
+      170.065,
+      140.0,
+      143.0,
+      90.0
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Note4@Drawing View1",
+   "view": "Drawing View1",
+   "kind": "note",
+   "type": 0,
+   "axis": null,
+   "text": "Ø6 THRU ALL",
+   "height_mm": 3.5,
+   "position_mm": [
+    182.0,
+    137.0
+   ],
+   "boxes_mm": [
+    [
+     170.065,
+     135.25,
+     193.935,
+     138.75
+    ]
+   ],
+   "lines_mm": [
+    {
+     "role": "leader",
+     "points": [
+      170.065,
+      137.0,
+      83.0,
+      120.0
+     ]
+    }
+   ]
+  },
+  {
+   "name": "TITLE@Sheet1",
+   "kind": "title_block",
+   "type": 0,
+   "text": "BRACKET",
+   "height_mm": 3.0,
+   "position_mm": [
+    218.51,
+    28.0
+   ],
+   "boxes_mm": [
+    [
+     212.0,
+     26.5,
+     225.02,
+     29.5
+    ]
+   ]
+  },
+  {
+   "name": "DWG NO@Sheet1",
+   "kind": "title_block",
+   "type": 0,
+   "text": "SW-0001",
+   "height_mm": 3.0,
+   "position_mm": [
+    218.51,
+    20.0
+   ],
+   "boxes_mm": [
+    [
+     212.0,
+     18.5,
+     225.02,
+     21.5
+    ]
+   ]
+  },
+  {
+   "name": "SCALE@Sheet1",
+   "kind": "title_block",
+   "type": 0,
+   "text": "SCALE 1:1",
+   "height_mm": 3.0,
+   "position_mm": [
+    220.37,
+    12.0
+   ],
+   "boxes_mm": [
+    [
+     212.0,
+     10.5,
+     228.74,
+     13.5
+    ]
+   ]
+  },
+  {
+   "name": "REV@Sheet1",
+   "kind": "title_block",
+   "type": 0,
+   "text": "REV A",
+   "height_mm": 3.0,
+   "position_mm": [
+    266.65,
+    12.0
+   ],
+   "boxes_mm": [
+    [
+     262.0,
+     10.5,
+     271.3,
+     13.5
+    ]
+   ]
+  },
+  {
+   "name": "SHEET@Sheet1",
+   "kind": "title_block",
+   "type": 0,
+   "text": "SHEET 1 OF 1",
+   "height_mm": 3.0,
+   "position_mm": [
+    273.16,
+    20.0
+   ],
+   "boxes_mm": [
+    [
+     262.0,
+     18.5,
+     284.32,
+     21.5
+    ]
+   ]
+  },
+  {
+   "name": "GeneralNote@Sheet1",
+   "kind": "title_block",
+   "type": 0,
+   "text": "UNITS: MILLIMETERS. TOLERANCES UNLESS OTHERWISE SPECIFIED: X.X ±0.1. INTERPRET DIMENSIONS AND TOLERANCES PER ASME Y14.5-2018",
+   "height_mm": 3.5,
+   "position_mm": [
+    50.0,
+    11.75
+   ],
+   "boxes_mm": [
+    [
+     10.0,
+     10.0,
+     90.0,
+     13.5
+    ]
+   ]
+  }
+ ]
+}
