@@ -18,6 +18,7 @@ import win32com.client
 import pythoncom
 
 from ..constants import SwErrors, SwPlanes
+from ..com_helpers import nothing as _nothing, byref_int as _byref_int
 
 logger = logging.getLogger(__name__)
 
@@ -26,14 +27,6 @@ _MATE_TYPES = {
     "tangent": 4, "distance": 5, "angle": 6,
 }
 _ALIGN = {"aligned": 0, "anti_aligned": 1, "closest": 2}
-
-
-def _nothing():
-    return win32com.client.VARIANT(pythoncom.VT_DISPATCH, None)
-
-
-def _byref_int():
-    return win32com.client.VARIANT(pythoncom.VT_BYREF | pythoncom.VT_I4, 0)
 
 
 class ExtendedOperations:

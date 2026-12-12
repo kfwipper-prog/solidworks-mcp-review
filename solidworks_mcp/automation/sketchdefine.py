@@ -26,6 +26,7 @@ import pythoncom
 
 from ..constants import SwErrors
 from .. import sketchintent
+from ..com_helpers import nothing as _nothing
 
 logger = logging.getLogger(__name__)
 
@@ -37,10 +38,6 @@ _INPUT_DIM_ON_CREATE = 10            # swInputDimValOnCreate: the "Modify" popup
 _FDS_RELATIONS = 2 | 4 | 8 | 64 | 256 | 512
 _BASELINE = 1
 _TOL = 1e-7
-
-
-def _nothing():
-    return win32com.client.VARIANT(pythoncom.VT_DISPATCH, None)
 
 
 class SketchDefineOperations:

@@ -21,24 +21,11 @@ import win32com.client
 import pythoncom
 
 from ..constants import SwErrors
+from ..com_helpers import nothing as _nothing, byref_int as _byref_int, com_val as _val
 
 logger = logging.getLogger(__name__)
 
 IN = 0.0254
-
-
-def _nothing():
-    return win32com.client.VARIANT(pythoncom.VT_DISPATCH, None)
-
-
-def _byref_int():
-    return win32com.client.VARIANT(pythoncom.VT_BYREF | pythoncom.VT_I4, 0)
-
-
-def _val(obj, name, *args):
-    """Read a COM member that may be a property or a method (non-COM return values only)."""
-    a = getattr(obj, name)
-    return a(*args) if callable(a) and not hasattr(a, "_oleobj_") else a
 
 
 _DRW_UNIT_M = {"mm": 0.001, "cm": 0.01, "m": 1.0, "inch": 0.0254, "ft": 0.3048}

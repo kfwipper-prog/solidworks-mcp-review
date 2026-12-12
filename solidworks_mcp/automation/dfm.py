@@ -23,10 +23,9 @@ import logging
 import traceback
 from typing import Dict, List, Optional
 
-import win32com.client
-import pythoncom
 
 from ..constants import SwErrors
+from ..com_helpers import nothing as _nothing
 
 logger = logging.getLogger(__name__)
 
@@ -63,10 +62,6 @@ RULES = {
             "sag - use a teardrop or diamond top.",
             "Chamfer (not fillet) bottom edges; fillets are fine on vertical edges."],
 }
-
-
-def _nothing():
-    return win32com.client.VARIANT(pythoncom.VT_DISPATCH, None)
 
 
 def _dot(a, b):

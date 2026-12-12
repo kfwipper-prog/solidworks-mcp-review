@@ -23,6 +23,7 @@ import win32com.client
 import pythoncom
 
 from ..constants import SwErrors
+from ..com_helpers import com_val as _v
 
 logger = logging.getLogger(__name__)
 
@@ -30,11 +31,6 @@ _FM_FILLET, _FM_LOCAL_LP, _FM_LOCAL_CP, _FM_MIRROR_COMP = 1, 108, 109, 116
 _FULL_ROUND, _FR_SET1, _FR_CENTER, _FR_SET2 = 3, 3, 4, 5
 # global axis -> the two default planes it is the intersection of
 _AXIS_PLANES = {"x": ("Top", "Front"), "y": ("Front", "Right"), "z": ("Top", "Right")}
-
-
-def _v(obj, name, *args):
-    val = getattr(obj, name)
-    return val(*args) if callable(val) and not hasattr(val, "_oleobj_") else val
 
 
 def _disp_array(objs):

@@ -36,6 +36,7 @@ import win32com.client
 import pythoncom
 
 from ..constants import SwErrors
+from ..com_helpers import nothing as _nothing, com_val as _v
 
 logger = logging.getLogger(__name__)
 
@@ -47,18 +48,8 @@ _RELIEF_RECTANGULAR = 1
 _OUTER_VIRTUAL_SHARP = 1
 
 
-def _nothing():
-    return win32com.client.VARIANT(pythoncom.VT_DISPATCH, None)
-
-
 def _dispatch_array(items):
     return win32com.client.VARIANT(pythoncom.VT_ARRAY | pythoncom.VT_DISPATCH, list(items))
-
-
-def _v(obj, name):
-    """SolidWorks 2026 exposes many members as properties; call the ones that are methods."""
-    val = getattr(obj, name)
-    return val() if callable(val) and not hasattr(val, "_oleobj_") else val
 
 
 class AdvancedFeatureOperations:

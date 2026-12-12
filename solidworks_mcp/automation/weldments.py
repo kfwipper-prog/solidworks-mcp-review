@@ -21,6 +21,7 @@ import win32com.client
 import pythoncom
 
 from ..constants import SwErrors
+from ..com_helpers import nothing as _nothing, byref_int as _byref_int
 
 logger = logging.getLogger(__name__)
 
@@ -28,14 +29,6 @@ _PROFILE_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.p
                             "weldment_profiles")
 _IN = 0.0254
 _MITER, _BUTT1, _BUTT2 = 1, 2, 3
-
-
-def _nothing():
-    return win32com.client.VARIANT(pythoncom.VT_DISPATCH, None)
-
-
-def _byref_int():
-    return win32com.client.VARIANT(pythoncom.VT_BYREF | pythoncom.VT_I4, 0)
 
 
 def _darr(objs):

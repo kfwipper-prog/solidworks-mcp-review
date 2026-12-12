@@ -13,21 +13,11 @@ import logging
 import traceback
 from typing import Dict, List
 
-import win32com.client
-import pythoncom
 
 from ..constants import SwErrors
+from ..com_helpers import nothing as _nothing, com_val as _v
 
 logger = logging.getLogger(__name__)
-
-
-def _v(obj, name, *args):
-    val = getattr(obj, name)
-    return val(*args) if callable(val) and not hasattr(val, "_oleobj_") else val
-
-
-def _nothing():
-    return win32com.client.VARIANT(pythoncom.VT_DISPATCH, None)
 
 
 def _rgb_int(c):

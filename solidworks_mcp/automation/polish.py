@@ -26,15 +26,11 @@ import win32com.client
 import pythoncom
 
 from ..constants import SwErrors
+from ..com_helpers import com_val as _v
 
 logger = logging.getLogger(__name__)
 
 _UP = {"+x": (1, 0, 0), "-x": (-1, 0, 0), "+y": (0, 1, 0), "-y": (0, -1, 0), "+z": (0, 0, 1), "-z": (0, 0, -1)}
-
-
-def _v(obj, name, *args):
-    val = getattr(obj, name)
-    return val(*args) if callable(val) and not hasattr(val, "_oleobj_") else val
 
 
 def _dot(a, b):
