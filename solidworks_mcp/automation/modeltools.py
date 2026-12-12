@@ -25,6 +25,7 @@ import pythoncom
 
 from ..constants import SwErrors
 from ..com_helpers import nothing as _nothing
+from ..geom_math import dot as _dot, unit as _unit, cross as _cross
 
 logger = logging.getLogger(__name__)
 
@@ -42,19 +43,6 @@ _FRIENDLY = {"Extrusion": "base extrude", "Cut": "cut extrude", "Fillet": "fille
 _SNAP_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
                          "captures", "snapshots")
 _BAD_NAME = re.compile(r"[@/\\\"<>|:*?]")
-
-
-def _cross(a, b):
-    return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
-
-
-def _dot(a, b):
-    return sum(x * y for x, y in zip(a, b))
-
-
-def _unit(v):
-    n = math.sqrt(_dot(v, v)) or 1.0
-    return [x / n for x in v]
 
 
 class ModelToolsOperations:

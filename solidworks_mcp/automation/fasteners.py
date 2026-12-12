@@ -27,6 +27,7 @@ import pythoncom
 
 from ..constants import SwErrors
 from ..com_helpers import nothing as _nothing, byref_int as _byref_int
+from ..geom_math import dot as _dot, unit as _unit, xf_apply as _xf_apply, xf_dir as _xf_dir
 
 logger = logging.getLogger(__name__)
 
@@ -54,25 +55,6 @@ INCH = {  # inches
 }
 METRIC_LEN = [4, 5, 6, 8, 10, 12, 16, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 80, 90, 100]
 INCH_LEN = [0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 1, 1.25, 1.5, 1.75, 2, 2.25, 2.5, 3, 3.5, 4]
-
-
-def _dot(a, b):
-    return sum(x * y for x, y in zip(a, b))
-
-
-def _unit(v):
-    n = math.sqrt(_dot(v, v)) or 1.0
-    return [x / n for x in v]
-
-
-def _xf_apply(a, p):
-    R, T, s = a[:9], a[9:12], a[12]
-    return [s * (p[0] * R[c] + p[1] * R[3 + c] + p[2] * R[6 + c]) + T[c] for c in range(3)]
-
-
-def _xf_dir(a, d):
-    R = a[:9]
-    return [d[0] * R[c] + d[1] * R[3 + c] + d[2] * R[6 + c] for c in range(3)]
 
 
 def _xf_inv_apply(a, p):

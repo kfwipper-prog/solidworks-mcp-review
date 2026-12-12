@@ -26,6 +26,7 @@ from typing import Dict, List, Optional
 
 from ..constants import SwErrors
 from ..com_helpers import nothing as _nothing
+from ..geom_math import dot as _dot, unit as _unit
 
 logger = logging.getLogger(__name__)
 
@@ -62,15 +63,6 @@ RULES = {
             "sag - use a teardrop or diamond top.",
             "Chamfer (not fillet) bottom edges; fillets are fine on vertical edges."],
 }
-
-
-def _dot(a, b):
-    return sum(x * y for x, y in zip(a, b))
-
-
-def _unit(v):
-    n = math.sqrt(_dot(v, v)) or 1.0
-    return [x / n for x in v]
 
 
 def _mm(p):

@@ -38,21 +38,10 @@ def _r(seq, n=6):
     return [round(v, n) for v in seq]
 
 
-def _xf_apply(a, p):
-    """Row-vector SolidWorks transform: p' = s * p R + T."""
-    R, T, s = a[:9], a[9:12], a[12]
-    return [s * (p[0] * R[c] + p[1] * R[3 + c] + p[2] * R[6 + c]) + T[c] for c in range(3)]
-
-
 def _xf_inverse_apply(a, p):
     R, T, s = a[:9], a[9:12], a[12]
     q = [(p[c] - T[c]) / s for c in range(3)]
     return [q[0] * R[r * 3] + q[1] * R[r * 3 + 1] + q[2] * R[r * 3 + 2] for r in range(3)]
-
-
-def _xf_dir(a, d):
-    R = a[:9]
-    return [d[0] * R[c] + d[1] * R[3 + c] + d[2] * R[6 + c] for c in range(3)]
 
 
 class SelectionOperations:

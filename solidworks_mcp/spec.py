@@ -19,6 +19,7 @@ import copy
 import math
 import re
 from typing import Any, Dict, List, Optional, Tuple
+from .geom_math import dot as _dot, norm as _norm, unit as _unit
 
 SCHEMA_ID = "solidworks-mcp/part-spec@1"
 FEATURE_TYPES = ("hole", "slot", "pocket", "step", "chamfer", "fillet", "thread")
@@ -181,10 +182,6 @@ def parse_thread(designation: str) -> Optional[Dict[str, Any]]:
 # ----------------------------------------------------------------------------------------------
 # Small math helpers
 # ----------------------------------------------------------------------------------------------
-def _dot(a, b) -> float:
-    return sum(x * y for x, y in zip(a, b))
-
-
 def _sub(a, b) -> List[float]:
     return [x - y for x, y in zip(a, b)]
 
@@ -195,15 +192,6 @@ def _add(a, b) -> List[float]:
 
 def _scale(a, k) -> List[float]:
     return [x * k for x in a]
-
-
-def _norm(a) -> float:
-    return math.sqrt(_dot(a, a))
-
-
-def _unit(a) -> List[float]:
-    n = _norm(a) or 1.0
-    return [x / n for x in a]
 
 
 def _parallel(a, b, tol_deg: float = 0.5) -> bool:
