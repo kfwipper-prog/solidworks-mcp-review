@@ -39,6 +39,7 @@ from .constants import SwErrors
 from .config import get_config, save_config
 from .utils import get_solidworks_info, set_default_unit
 from .tool_catalog import apply_catalog
+from .tool_aliases import resolve as resolve_alias, alias_tools, list_aliases_enabled
 from .error_help import suggest, suggest_for_result, format_fix
 from .audit import AuditLog, sanitize as _audit_sanitize
 
@@ -72,8 +73,9 @@ audit_log = AuditLog.from_config(config)
 
 @server.list_tools()
 async def list_tools() -> list[Tool]:
-    """List all available SolidWorks tools (grouped and described by tool_catalog)"""
-    return apply_catalog([
+    """List all available SolidWorks tools (grouped and described by tool_catalog). Old tool names
+    (tool_aliases.py) are listed too only when SOLIDWORKS_MCP_LIST_ALIASES=1."""
+    tools = apply_catalog([
         # Connection Tools
         Tool(
             name="connect_solidworks",
@@ -411,7 +413,7 @@ async def list_tools() -> list[Tool]:
             inputSchema={'type': 'object', 'properties': {'features': {'type': 'string', 'description': 'Feature name, or several separated by commas (see list_features)'}, 'plane': {'type': 'string', 'description': 'Front, Top, Right or a custom plane', 'default': 'Right'}}, 'required': ['features']}
         ),
         Tool(
-            name="add_hole",
+            name="add_custom_hole",
             description="Plain or counterbored hole. face_x/y/z: a point on the face that is NOT inside the hole or counterbore. center_x/y: hole center in that face's sketch coordinates (same as draw_circle).",
             inputSchema={'type': 'object', 'properties': {'face_x': {'type': 'number'}, 'face_y': {'type': 'number'}, 'face_z': {'type': 'number'}, 'center_x': {'type': 'number'}, 'center_y': {'type': 'number'}, 'diameter': {'type': 'number'}, 'depth': {'type': 'number', 'default': 10}, 'through_all': {'type': 'boolean', 'default': False}, 'cbore_diameter': {'type': 'number', 'default': 0, 'description': '0 = no counterbore'}, 'cbore_depth': {'type': 'number', 'default': 0}, 'unit': {'type': 'string', 'description': 'Unit (mm, inch, m)'}}, 'required': ['face_x', 'face_y', 'face_z', 'center_x', 'center_y', 'diameter']}
         ),
@@ -537,7 +539,7 @@ async def list_tools() -> list[Tool]:
         ),
         Tool(
             name="hole_wizard",
-            description="Hole Wizard: standard tapped, clearance, counterbore, countersink or drill-size holes from SolidWorks' own tables, on any flat face of the active part, at one or many exact locations in one feature. Reports the resulting diameters/depths and volume removed. Does not save. For a custom diameter that isn't a standard size, use add_hole instead.",
+            description="Hole Wizard: standard tapped, clearance, counterbore, countersink or drill-size holes from SolidWorks' own tables, on any flat face of the active part, at one or many exact locations in one feature. Reports the resulting diameters/depths and volume removed. Does not save. For a custom diameter that isn't a standard size, use add_custom_hole instead.",
             inputSchema={'type': 'object', 'properties': {'hole_type': {'type': 'string', 'enum': ['tapped', 'clearance', 'counterbore', 'countersink', 'drill'], 'description': 'tapped = threaded (tap drill + cosmetic thread); clearance = plain hole sized for a screw; counterbore/countersink sized for a screw head; drill = a standard drill size.'}, 'size': {'type': 'string', 'description': 'Tapped: M6, M8x1.25, 1/4-20, #10-32. Clearance/counterbore/countersink: M5, 1/4, #10. Drill: 6.8 (mm), 1/4, #7, F.'}, 'locations': {'type': 'array', 'items': {'type': 'array', 'items': {'type': 'number'}, 'minItems': 3, 'maxItems': 3}, 'description': 'Hole centers as [x, y, z] MODEL coordinates in mm, all on the same flat face (top, side, end or bottom). Placed exactly at these points.'}, 'end': {'type': 'string', 'enum': ['through', 'blind'], 'default': 'through'}, 'depth': {'type': 'number', 'description': 'Blind depth in mm. For tapped holes this is the THREAD depth; the drill goes 3 pitches deeper unless drill_depth is given.'}, 'drill_depth': {'type': 'number', 'description': 'Tapped blind holes only: tap drill depth in mm.'}, 'standard': {'type': 'string', 'description': 'Hole standard, default ANSI Metric for M sizes and mm drills, else ANSI Inch. Others: ISO, DIN, JIS, BSI, GB, AS, ...'}, 'fastener': {'type': 'string', 'description': "Counterbore/countersink screw type, e.g. 'socket head cap' (default), 'hex bolt', 'button', 'pan', 'flat socket'."}, 'fit': {'type': 'string', 'enum': ['close', 'normal', 'loose'], 'default': 'normal', 'description': 'Screw clearance fit (clearance, counterbore, countersink).'}, 'cosmetic_thread': {'type': 'boolean', 'default': True}}, 'required': ['hole_type', 'size', 'locations']}
         ),
         Tool(
@@ -571,7 +573,7 @@ async def list_tools() -> list[Tool]:
             inputSchema={'type': 'object', 'properties': {'feature_type': {'type': 'string', 'description': 'fillet, chamfer, boss extrude, cut extrude, base extrude, linear pattern, ...'}, 'value': {'type': 'number', 'description': 'New value (mm, deg or count)'}, 'dimension': {'type': 'string', 'default': 'D1'}, 'name_contains': {'type': 'string', 'description': 'Only features whose name contains this text.'}, 'document': {'type': 'string', 'description': 'Title or path of the document (default: active).'}}, 'required': ['feature_type', 'value']}
         ),
         Tool(
-            name='fillet_internal_edges',
+            name='fillet_edges_by_type',
             description="Fillet every concave (internal) edge of the active part in one feature, or every convex (external) edge, or all. Optionally only edges touching one feature's faces. dry_run lists the edges first.",
             inputSchema={'type': 'object', 'properties': {'radius': {'type': 'number', 'description': 'mm'}, 'which': {'type': 'string', 'enum': ['concave', 'convex', 'all'], 'default': 'concave'}, 'feature': {'type': 'string', 'description': "Only edges on faces of this feature, e.g. 'Boss-Extrude2'."}, 'dry_run': {'type': 'boolean', 'default': False}, 'document': {'type': 'string', 'description': 'Title or path of the document (default: active).'}}, 'required': ['radius']}
         ),
@@ -807,7 +809,7 @@ async def list_tools() -> list[Tool]:
         ),
         Tool(
             name='list_faces',
-            description='Faces of the active part: kind (plane, hole, cylinder, cone, sphere, other), area, outward normal or axis and diameter, a point ON the face (use it with select_face, create_sketch_on_face, add_hole...) and a stable id for select_by_id. Filter with kind.',
+            description='Faces of the active part: kind (plane, hole, cylinder, cone, sphere, other), area, outward normal or axis and diameter, a point ON the face (use it with select_face, create_sketch_on_face, add_custom_hole...) and a stable id for select_by_id. Filter with kind.',
             inputSchema={'type': 'object', 'properties': {'kind': {'type': 'string'}, 'limit': {'type': 'integer', 'default': 200}}, 'required': []}
         ),
         Tool(
@@ -1006,7 +1008,7 @@ async def list_tools() -> list[Tool]:
             inputSchema={'type': 'object', 'properties': {'direction': {'type': 'string', 'enum': ['right', 'left', 'above', 'below'], 'default': 'right'}, 'view': {'type': 'string', 'description': 'Drawing view name (list_drawing_items); default the first view'}, 'gap': {'type': 'number'}}, 'required': []}
         ),
         Tool(
-            name='edit_note',
+            name='edit_drawing_note',
             description="Replace a drawing note's text (name from list_drawing_items).",
             inputSchema={'type': 'object', 'properties': {'name': {'type': 'string'}, 'text': {'type': 'string'}}, 'required': ['name', 'text']}
         ),
@@ -1046,7 +1048,7 @@ async def list_tools() -> list[Tool]:
             inputSchema={'type': 'object', 'properties': {'steps': {'type': 'array', 'items': {'type': 'object', 'properties': {'components': {'type': 'array', 'items': {'type': 'string'}, 'description': 'Component names (list_components)'}, 'distance': {'type': 'number'}, 'direction': {'type': 'string'}}}}, 'unit': {'type': 'string', 'description': 'mm or inch (default: the server unit)'}}, 'required': ['steps']}
         ),
         Tool(
-            name='show_exploded',
+            name='set_assembly_exploded',
             description="Explode (true) or collapse (false) the active assembly's exploded view (default the first).",
             inputSchema={'type': 'object', 'properties': {'exploded': {'type': 'boolean'}, 'view': {'type': 'string'}}, 'required': []}
         ),
@@ -1148,6 +1150,9 @@ async def list_tools() -> list[Tool]:
             }
         ),
     ])
+    if list_aliases_enabled():
+        tools = tools + alias_tools(tools)
+    return tools
 
 
 # ============================================================================
@@ -1331,7 +1336,7 @@ async def _call_tool_inner(name: str, arguments: dict) -> list[TextContent]:
                 arguments.get("unit")
             )
 
-        elif name in ["draw_centerline", "get_mass_properties", "set_material", "export_file", "select_face", "clear_selection", "create_ref_plane", "create_axis", "revolve_sketch", "shell", "linear_pattern", "circular_pattern", "mirror_features", "add_hole", "delete_feature", "list_components", "add_mate", "create_drawing"]:
+        elif name in ["draw_centerline", "get_mass_properties", "set_material", "export_file", "select_face", "clear_selection", "create_ref_plane", "create_axis", "revolve_sketch", "shell", "linear_pattern", "circular_pattern", "mirror_features", "add_custom_hole", "delete_feature", "list_components", "add_mate", "create_drawing"]:
             result = getattr(sw_automation, name)(**(arguments or {}))
 
         elif name in ['analyze_part', 'create_detailed_drawing', 'list_drawing_items', 'add_drawing_dimension', 'edit_drawing_dimension', 'add_drawing_note', 'move_drawing_item', 'delete_drawing_item', 'add_centerline_circle', 'add_section_view', 'set_title_block', 'add_revision']:
@@ -1349,7 +1354,7 @@ async def _call_tool_inner(name: str, arguments: dict) -> list[TextContent]:
         elif name in ['fully_define_sketch', 'check_fully_defined']:
             result = getattr(sw_automation, name)(**(arguments or {}))
 
-        elif name in ['get_selection', 'suggest_parameters', 'create_parameters', 'describe_features', 'rename_features', 'bulk_edit_features', 'fillet_internal_edges', 'snapshot_model', 'compare_to_snapshot']:
+        elif name in ['get_selection', 'suggest_parameters', 'create_parameters', 'describe_features', 'rename_features', 'bulk_edit_features', 'fillet_edges_by_type', 'snapshot_model', 'compare_to_snapshot']:
             result = getattr(sw_automation, name)(**(arguments or {}))
 
         elif name in ['draw_spline', 'sweep', 'loft', 'list_configurations', 'add_configuration', 'activate_configuration', 'suppress_feature']:
@@ -1379,10 +1384,10 @@ async def _call_tool_inner(name: str, arguments: dict) -> list[TextContent]:
         elif name in ['create_ref_point', 'create_coordinate_system', 'create_helix', 'sketch_point', 'mirror_sketch', 'sketch_linear_pattern', 'toggle_construction', 'trim_sketch', 'convert_face_edges', 'delete_body', 'move_copy_body', 'create_feature_folder', 'set_rollback', 'set_view_display_mode', 'list_sheets', 'rename_sheet', 'delete_view']:
             result = getattr(sw_automation, name)(**(arguments or {}))
 
-        elif name in ['add_sketch_dimension', 'add_sketch_relation', 'delete_face', 'add_projected_view', 'edit_note', 'delete_configuration', 'pack_and_go']:
+        elif name in ['add_sketch_dimension', 'add_sketch_relation', 'delete_face', 'add_projected_view', 'edit_drawing_note', 'delete_configuration', 'pack_and_go']:
             result = getattr(sw_automation, name)(**(arguments or {}))
 
-        elif name in ['full_round_fillet', 'pattern_components', 'circular_pattern_components', 'mirror_components', 'explode_assembly', 'show_exploded']:
+        elif name in ['full_round_fillet', 'pattern_components', 'circular_pattern_components', 'mirror_components', 'explode_assembly', 'set_assembly_exploded']:
             result = getattr(sw_automation, name)(**(arguments or {}))
 
         elif name in ['crop_view', 'list_layers', 'create_layer', 'set_layer', 'set_view_exploded']:
@@ -1438,7 +1443,7 @@ async def _call_tool_inner(name: str, arguments: dict) -> list[TextContent]:
                 msg = f"Default unit set to: {canon}"
                 if canon != "mm":
                     msg += (". Note: only tools with a 'unit' argument follow this setting; tools whose inputs are "
-                            "named in mm (hole_wizard, fillet_internal_edges, check_clearance, dfm_check, set_dimension, "
+                            "named in mm (hole_wizard, fillet_edges_by_type, check_clearance, dfm_check, set_dimension, "
                             "insert_fasteners, ...) still take millimetres.")
                 result = {
                     "success": True,
@@ -1484,7 +1489,10 @@ async def _call_tool_inner(name: str, arguments: dict) -> list[TextContent]:
 async def call_tool(name: str, arguments: dict) -> list[TextContent]:
     """Handle MCP tool calls: the scratch-document guard looks at the open documents before and
     after each call (see docguard.py), so it knows which documents this server made."""
-    arguments = dict(arguments or {})
+    try:
+        name, arguments, alias_note = resolve_alias(name, arguments)   # old tool names (tool_aliases.py)
+    except ValueError as ve:
+        return [TextContent(type="text", text=f"[ERROR] {ve}")]
     if "force" in arguments:
         # the document guard has no caller-controlled override (docguard.py)
         return [TextContent(type="text", text="[ERROR] 'force' is not accepted: the document guard cannot be "
@@ -1496,8 +1504,12 @@ async def call_tool(name: str, arguments: dict) -> list[TextContent]:
     try:
         if isinstance(sw_automation, SolidWorksAutomation) and sw_automation._sw_app is not None:
             with sw_automation.fast_com():
-                return await _call_tool_inner(name, arguments)
-        return await _call_tool_inner(name, arguments)
+                out = await _call_tool_inner(name, arguments)
+        else:
+            out = await _call_tool_inner(name, arguments)
+        if alias_note and out:
+            out[-1] = TextContent(type="text", text=f"{out[-1].text}\n{alias_note}")
+        return out
     finally:
         _guard_after(name)
         if _guard_active():

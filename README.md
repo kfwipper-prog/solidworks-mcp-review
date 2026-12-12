@@ -42,14 +42,14 @@ Example prompts:
 | | `list_drawing_items`, `add_drawing_dimension`, `edit_drawing_dimension`, `add_drawing_note`, `move_drawing_item`, `delete_drawing_item`, `add_section_view`, `add_centerline_circle`, `set_title_block`, `add_revision`, `analyze_part`, `create_drawing` | Refine any drawing: tolerances, notes, section views, title block, revisions |
 | **GD&T and symbols** | `add_gtol`, `add_datum_tag`, `add_surface_finish` | Feature control frames (on a dimension, with a leader, or free), datum feature symbols, surface finish symbols; values read back |
 | **Assembly drawings** | `create_assembly_drawing` | Isometric (optionally exploded) view, BOM with material column, numbered balloons, title block, PDF |
-| **Holes** | `hole_wizard`, `add_hole` | Real SolidWorks Hole Wizard features (tapped, clearance, counterbore, countersink, drill sizes; ANSI inch/metric) placed at exact coordinates |
+| **Holes** | `hole_wizard`, `add_custom_hole` | Real SolidWorks Hole Wizard features (tapped, clearance, counterbore, countersink, drill sizes; ANSI inch/metric) placed at exact coordinates |
 | **Manufacturability** | `dfm_check` | 3-axis mill, lathe, waterjet/laser plate and FDM rules (inside corner radii, pocket depth, hole depth, thin walls, overhangs, bridges, best print orientation...) |
 | **Weldments** | `create_tube_frame`, `get_cut_list` | Tube frames from centre lines: round/square/rect tube or library profiles, mitred loops, trimmed members, cut list with lengths and angles |
 | **Assemblies** | `insert_component`, `add_mate`, `list_components`, `insert_fasteners` | Build assemblies; fill Hole Wizard holes with sized screws, washers and nuts, all mated |
 | **Checks** | `check_interference`, `check_clearance`, `measure_distance`, `get_mass_properties` | Interference, minimum clearance, distances, mass properties |
 | **Seeing the model** | `capture_view`, `get_selection` | PNG views Claude can look at; read what the user clicked (faces, edges, holes, dimensions) |
 | **Editing** | `list_dimensions`, `set_dimension`, `list_equations`, `set_equation`, `suggest_parameters`, `create_parameters` | Change dimensions, global variables and equations; turn repeated values into named parameters |
-| **Cleanup** | `describe_features`, `rename_features`, `bulk_edit_features`, `fillet_internal_edges`, `snapshot_model`, `compare_to_snapshot` | Understand and tidy a feature tree; before/after review of every change |
+| **Cleanup** | `describe_features`, `rename_features`, `bulk_edit_features`, `fillet_edges_by_type`, `snapshot_model`, `compare_to_snapshot` | Understand and tidy a feature tree; before/after review of every change |
 | **Sketches** | `fully_define_sketch`, `check_fully_defined` | Sketches made by the tools are fully defined automatically (dimensions + relations, the way an engineer would) |
 | **Sweeps and lofts** | `sweep`, `loft`, `draw_spline` | Sweep a profile (or a round bar/pipe of a given diameter) along a path; loft through sketches on offset planes. Results come back measured (volume, bounding box) |
 | **Sheet metal** | `create_base_flange`, `add_edge_flange`, `set_flat_pattern` | Plates and bent profiles from sketches, flanges off edges, flatten to get the blank size |
@@ -63,9 +63,9 @@ Example prompts:
 | **Reference geometry** | `create_ref_point`, `create_coordinate_system`, `create_helix` | Points at face centres, edge midpoints and arc centres; coordinate systems; helices for springs |
 | **Feature tree** | `reorder_feature`, `create_feature_folder`, `set_rollback`, `cut_offset_pocket`, `delete_face`, `full_round_fillet`, `set_appearance` | Reorder, group and roll back features; pockets that follow a face outline; remove holes/fillets by deleting faces; full-round fillets; colours |
 | **Bodies, assemblies, configurations** | `delete_body`, `move_copy_body`, `list_mates`, `move_component`, `delete_configuration`, `pack_and_go` | Move/copy/delete bodies, read mates, place components by coordinates and angles, copy an assembly with all its files |
-| **Assembly layout** | `pattern_components`, `circular_pattern_components`, `mirror_components`, `explode_assembly`, `show_exploded` | Linear and circular component patterns, mirrored copies, exploded views with explode/collapse |
+| **Assembly layout** | `pattern_components`, `circular_pattern_components`, `mirror_components`, `explode_assembly`, `set_assembly_exploded` | Linear and circular component patterns, mirrored copies, exploded views with explode/collapse |
 | **Drawing housekeeping** | `crop_view`, `list_layers`, `create_layer`, `set_layer`, `set_view_exploded` | Crop views, coloured layers for dimensions or notes, exploded assembly drawing views |
-| **Drawing editing** | `set_view_scale`, `set_view_display_mode`, `add_projected_view`, `delete_view`, `add_ordinate_dimensions`, `list_tables`, `set_table_cell`, `edit_note`, `list_sheets`, `rename_sheet` | View scale and style, projected views, ordinate dimensions, edit BOM/hole/revision table cells and notes, sheets |
+| **Drawing editing** | `set_view_scale`, `set_view_display_mode`, `add_projected_view`, `delete_view`, `add_ordinate_dimensions`, `list_tables`, `set_table_cell`, `edit_drawing_note`, `list_sheets`, `rename_sheet` | View scale and style, projected views, ordinate dimensions, edit BOM/hole/revision table cells and notes, sheets |
 | **Features** | `revolve_sketch`, `shell`, `linear_pattern`, `circular_pattern`, `mirror_features`, `create_ref_plane`, `create_axis`, `select_edge`, `select_face`, `set_material`, `export_file`, `delete_feature` | Everyday modeling operations; export STEP/STL/IGES/Parasolid/3MF/PDF/DXF |
 
 The original tools (documents, sketches, extrude/cut, fillet/chamfer, units, `execute_python`) are
@@ -238,6 +238,11 @@ Folders created at runtime (`captures/`, `weldment_profiles/`, `fasteners/librar
   table and revision templates), `SOLIDWORKS_MCP_WELDMENT_DIR` / `weldment_profiles_dir`,
   `SOLIDWORKS_MCP_SWCONST_TLB` / `swconst_tlb`, and `SOLIDWORKS_MCP_TEMPLATE_DIR` for drawing templates.
   The environment variable wins over `config.json`. All are listed in `solidworks_mcp/paths.py`.
+- **Renamed tools.** Some tools have clearer names now: `edit_note` is `edit_drawing_note`,
+  `fillet_internal_edges` is `fillet_edges_by_type`, `show_exploded` is `set_assembly_exploded` and
+  `add_hole` is `add_custom_hole`. The old names still work: the call runs the new tool and the
+  reply says the new name. Old names are not in the tool list unless the server is started with
+  `SOLIDWORKS_MCP_LIST_ALIASES=1`. The full list is in `solidworks_mcp/tool_aliases.py`.
 
 ---
 

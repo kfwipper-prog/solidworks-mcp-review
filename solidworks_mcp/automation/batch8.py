@@ -3,7 +3,7 @@ Batch 8 tools (SolidWorks 2026)
 -------------------------------
 Features: full_round_fillet.
 Assemblies: pattern_components (linear), circular_pattern_components, mirror_components,
-explode_assembly, show_exploded.
+explode_assembly, set_assembly_exploded (old name show_exploded).
 
 Signatures and enum values were checked against the SolidWorks 2026 interop assemblies.
 Component patterns and mirrors pre-select their references with the marks the API help gives
@@ -253,7 +253,7 @@ class Batch8Operations:
 
     def explode_assembly(self, steps: List[Dict], unit: str = None) -> Dict:
         """Exploded view of the active configuration. steps: [{"components": [...], "distance": d,
-        "direction": "x"|"y"|"z"|"-x"|...}], applied in order. Use show_exploded to collapse/explode."""
+        "direction": "x"|"y"|"z"|"-x"|...}], applied in order. Use set_assembly_exploded to collapse/explode."""
         try:
             doc, err = self._b8_asm()
             if err:
@@ -310,7 +310,7 @@ class Batch8Operations:
             logger.error(f"explode error: {e}\n{traceback.format_exc()}")
             return self._result(False, f"Error: {e}", SwErrors.swFeatureError)
 
-    def show_exploded(self, exploded: bool = True, view: str = None) -> Dict:
+    def set_assembly_exploded(self, exploded: bool = True, view: str = None) -> Dict:
         """Explode or collapse the active assembly (an exploded view by name, default the first)."""
         try:
             doc, err = self._b8_asm()
@@ -331,3 +331,5 @@ class Batch8Operations:
         except Exception as e:
             logger.error(f"show exploded error: {e}\n{traceback.format_exc()}")
             return self._result(False, f"Error: {e}", SwErrors.swFeatureError)
+
+    show_exploded = set_assembly_exploded   # old tool name, still accepted (tool_aliases.py); tests/live call it

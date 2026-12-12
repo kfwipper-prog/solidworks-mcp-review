@@ -43,8 +43,8 @@ GROUPS: Dict[str, List[str]] = {
     ],
     "Feature": [
         "extrude_sketch", "cut_extrude", "revolve_sketch", "sweep", "loft", "cut_sweep",
-        "cut_loft", "fillet_edges", "chamfer_edges", "fillet_internal_edges",
-        "full_round_fillet", "shell", "add_rib", "add_draft", "cut_offset_pocket", "add_hole",
+        "cut_loft", "fillet_edges", "chamfer_edges", "fillet_edges_by_type",
+        "full_round_fillet", "shell", "add_rib", "add_draft", "cut_offset_pocket", "add_custom_hole",
         "hole_wizard", "linear_pattern", "circular_pattern", "mirror_features",
         "create_ref_plane", "create_axis", "create_ref_point", "create_coordinate_system",
         "create_helix", "delete_feature", "delete_face", "suppress_feature", "reorder_feature",
@@ -69,12 +69,12 @@ GROUPS: Dict[str, List[str]] = {
         "insert_component", "list_components", "add_mate", "list_mates", "move_component",
         "suppress_component", "replace_component", "insert_fasteners", "pattern_components",
         "circular_pattern_components", "mirror_components", "explode_assembly",
-        "show_exploded",
+        "set_assembly_exploded",
     ],
     "Drawing": [
         "create_drawing", "create_detailed_drawing", "create_assembly_drawing",
         "list_drawing_items", "add_drawing_dimension", "edit_drawing_dimension",
-        "add_ordinate_dimensions", "add_drawing_note", "edit_note", "move_drawing_item",
+        "add_ordinate_dimensions", "add_drawing_note", "edit_drawing_note", "move_drawing_item",
         "delete_drawing_item", "add_centerline_circle", "add_center_marks", "add_section_view",
         "add_detail_view", "add_auxiliary_view", "add_broken_out_section",
         "add_projected_view", "crop_view", "delete_view", "set_view_scale",
@@ -264,7 +264,7 @@ DESCRIPTIONS: Dict[str, str] = {
     "list_mates": (
         "Mates of the active assembly: name, type, distance/angle value, suppressed and any "
         "error. Read-only."),
-    "show_exploded": (
+    "set_assembly_exploded": (
         "Explode (exploded=true) or collapse the active assembly's exploded view (the first one "
         "unless view is given). Make one with explode_assembly."),
     # Drawing
@@ -279,7 +279,7 @@ DESCRIPTIONS: Dict[str, str] = {
     "set_view_display_mode": (
         "Display style of a drawing view. mode: hidden_removed, hidden_greyed, wireframe, "
         "shaded or shaded_edges. Returns the mode read back."),
-    "edit_note": (
+    "edit_drawing_note": (
         "Replace the text of an existing drawing note (name from list_drawing_items)."),
     "rename_sheet": "Rename a drawing sheet (the active one unless sheet is given).",
     "activate_sheet": (
@@ -344,7 +344,7 @@ TOOL_PROPS: Dict[str, Dict[str, str]] = {
         "edge2_y": "Direction 2 edge: Y of a point on it, " + L + ".",
         "edge2_z": "Direction 2 edge: Z of a point on it, " + L + ".",
         "reverse2": "true reverses direction 2."},
-    "add_hole": {
+    "add_custom_hole": {
         "face_x": "X of a point on the face, outside the hole, " + L + ".",
         "face_y": "Y of a point on the face, outside the hole, " + L + ".",
         "face_z": "Z of a point on the face, outside the hole, " + L + ".",
@@ -381,7 +381,7 @@ TOOL_PROPS: Dict[str, Dict[str, str]] = {
     "describe_features": {"include_sketches": "true also lists sketches as their own entries."},
     "rename_features": {"renames": '{"old name": "new name", ...}'},
     "bulk_edit_features": {"dimension": "Which dimension of each feature, e.g. D1 (default) or D2."},
-    "fillet_internal_edges": {
+    "fillet_edges_by_type": {
         "which": "[concave, convex, all]. concave = inside corners.",
         "dry_run": "true only lists the edges that would be filleted."},
     "snapshot_model": {"capture": "true also saves an isometric image."},
@@ -530,7 +530,7 @@ TOOL_PROPS: Dict[str, Dict[str, str]] = {
                     "fill": "[patch, fill]. patch heals by extending the faces around."},
     "add_projected_view": {"direction": "[right, left, above, below].",
                            "gap": "Gap from the parent view, sheet mm."},
-    "edit_note": {"text": "New note text."},
+    "edit_drawing_note": {"text": "New note text."},
     "pack_and_go": {"prefix": "Added before each copied file name.",
                     "suffix": "Added after each copied file name.",
                     "include_drawings": "true also copies drawings of the files."},
@@ -543,7 +543,7 @@ TOOL_PROPS: Dict[str, Dict[str, str]] = {
                            "reverse2": "true reverses direction 2."},
     "circular_pattern_components": {"total_angle": "Degrees the instances spread over (360 = all round)."},
     "explode_assembly": {"steps": '[{"components": ["part-1", ...], "distance": d, "direction": "x|y|z|-x|-y|-z"}, ...] in order.'},
-    "show_exploded": {"exploded": "true explodes, false collapses."},
+    "set_assembly_exploded": {"exploded": "true explodes, false collapses."},
     "crop_view": {"corner1": "[x, y, z] MODEL point at one corner.",
                   "corner2": "[x, y, z] MODEL point at the opposite corner."},
     "create_layer": {"visible": "true shows the layer.", "printable": "true prints the layer.",
