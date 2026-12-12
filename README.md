@@ -49,7 +49,7 @@ Example prompts:
 | **Checks** | `check_interference`, `check_clearance`, `measure_distance`, `get_mass_properties` | Interference, minimum clearance, distances, mass properties |
 | **Seeing the model** | `capture_view`, `get_selection` | PNG views Claude can look at; read what the user clicked (faces, edges, holes, dimensions) |
 | **Editing** | `list_dimensions`, `set_dimension`, `list_equations`, `set_equation`, `suggest_parameters`, `create_parameters` | Change dimensions, global variables and equations; turn repeated values into named parameters |
-| **Cleanup** | `describe_features`, `rename_features`, `bulk_edit_features`, `fillet_edges_by_type`, `snapshot_model`, `compare_to_snapshot` | Understand and tidy a feature tree; before/after review of every change |
+| **Cleanup** | `list_features` (detail=full), `rename_features`, `bulk_edit_features`, `fillet_edges_by_type`, `snapshot_model`, `compare_to_snapshot` | Understand and tidy a feature tree; before/after review of every change |
 | **Sketches** | `fully_define_sketch`, `check_fully_defined` | Sketches made by the tools are fully defined automatically (dimensions + relations, the way an engineer would) |
 | **Sweeps and lofts** | `sweep`, `loft`, `draw_spline` | Sweep a profile (or a round bar/pipe of a given diameter) along a path; loft through sketches on offset planes. Results come back measured (volume, bounding box) |
 | **Sheet metal** | `create_base_flange`, `add_edge_flange`, `set_flat_pattern` | Plates and bent profiles from sketches, flanges off edges, flatten to get the blank size |
@@ -240,7 +240,8 @@ Folders created at runtime (`captures/`, `weldment_profiles/`, `fasteners/librar
   The environment variable wins over `config.json`. All are listed in `solidworks_mcp/paths.py`.
 - **Renamed tools.** Some tools have clearer names now: `edit_note` is `edit_drawing_note`,
   `fillet_internal_edges` is `fillet_edges_by_type`, `show_exploded` is `set_assembly_exploded` and
-  `add_hole` is `add_custom_hole`. The old names still work: the call runs the new tool and the
+  `add_hole` is `add_custom_hole`. `describe_features` is now `list_features(detail="full")`. The old
+  names still work: the call runs the new tool and the
   reply says the new name. Old names are not in the tool list unless the server is started with
   `SOLIDWORKS_MCP_LIST_ALIASES=1`. The full list is in `solidworks_mcp/tool_aliases.py`.
 

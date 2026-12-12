@@ -35,6 +35,8 @@ ALIASES: Dict[str, Alias] = {
     "fillet_internal_edges": Alias("fillet_edges_by_type"),     # `which` takes concave, convex or all
     "show_exploded": Alias("set_assembly_exploded"),            # vs the drawing-level set_view_exploded
     "add_hole": Alias("add_custom_hole"),                       # vs hole_wizard's standard holes
+    # merges (issue #8)
+    "describe_features": Alias("list_features", fixed={"detail": "full"}),
 }
 
 

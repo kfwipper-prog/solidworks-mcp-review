@@ -144,7 +144,7 @@ RULES = [
     (r"no sketch segment at|no sketch corner at|no mirror line at",
      Fix("Nothing in the sketch sits at that point. Points are in sketch coordinates and must "
          "lie on the segment; re-read the sketch geometry before retrying.",
-         "describe_features", {"include_sketches": True})),
+         "list_features", {"detail": "full", "include_sketches": True})),
     (r"sketch(es)? not found|no sketch |no 2d sketch|need a profile and a path"
      r"|need 2\+ existing sketches|path sketch",
      Fix("A sketch name did not match. Sketch names come from the feature tree "

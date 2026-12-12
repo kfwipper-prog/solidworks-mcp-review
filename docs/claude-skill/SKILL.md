@@ -33,7 +33,7 @@ The `solidworks` MCP server drives SolidWorks on the user's Windows PC. It works
 ## Cleaning up models
 - `snapshot_model` before a multi-step edit, then `compare_to_snapshot` and look at the BEFORE/AFTER image; report the diff.
 - Parametrize: `suggest_parameters` groups equal dimensions; decide with the user which are truly the same design intent, give meaningful names, then `create_parameters` (it verifies the geometry is unchanged).
-- Rename: `describe_features` (+ `capture_view`), then `rename_features` with names by purpose.
+- Rename: `list_features` with `detail="full"` (+ `capture_view`), then `rename_features` with names by purpose.
 - Bulk: `bulk_edit_features`; `fillet_edges_by_type` (use `dry_run=true` first on unfamiliar parts).
 
 ## Checking assemblies (read-only)

@@ -208,7 +208,7 @@ def test_list_features_fixed_and_sketch_handlers(monkeypatch):
     monkeypatch.setattr(server, "sw_automation", auto)
 
     # No active document -> swNoActiveDocument
-    r_none = server._list_features_fixed()
+    r_none = auto.list_features()
     assert not r_none["success"] and r_none["error_code"] == int(SwErrors.swNoActiveDocument)
 
     f2 = _DummyFeat("Boss-Extrude1", "Extrusion", True, None, callable_meta=True)
@@ -217,7 +217,7 @@ def test_list_features_fixed_and_sketch_handlers(monkeypatch):
     app.docs.append(doc)
     app.active = doc
 
-    lf = server._list_features_fixed()
+    lf = auto.list_features()
     assert lf["success"] is True
     assert lf["data"]["count"] == 2
     assert lf["data"]["features"] == [
