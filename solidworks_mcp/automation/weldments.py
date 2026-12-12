@@ -26,7 +26,6 @@ logger = logging.getLogger(__name__)
 
 _PROFILE_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
                             "weldment_profiles")
-_LIB_DIR = r"C:\ProgramData\SOLIDWORKS\SOLIDWORKS 2026\weldment profiles"
 _IN = 0.0254
 _MITER, _BUTT1, _BUTT2 = 1, 2, 3
 
@@ -173,10 +172,11 @@ class WeldmentOperations:
                      f"{'' if u == 'in' else ' mm'}")
             return self._make_profile("rect", dims, label), label
         # library profile: "ansi inch/pipe" with size = configuration name
-        cand = os.path.join(_LIB_DIR, p.replace("/", os.sep))
+        from .. import paths
+        lib = os.path.abspath(paths.weldment_profiles_dir())
+        cand = os.path.join(lib, p.replace("/", os.sep))
         if not cand.endswith(".sldlfp"):
             cand += ".sldlfp"
-        lib = os.path.abspath(_LIB_DIR)
         if os.path.commonpath([lib, os.path.abspath(cand)]) != lib:
             raise ValueError("library profile must be inside the weldment profiles folder")
         if os.path.exists(cand):
@@ -388,7 +388,9 @@ class WeldmentOperations:
                 ppath, plabel = self._resolve_profile(profile, size, unit)
             except ValueError as ve:
                 return self._result(False, str(ve), SwErrors.swInvalidInput)
-            cfg = size if os.path.dirname(ppath).lower().startswith(_LIB_DIR.lower()) else None
+            from .. import paths
+            lib = paths.weldment_profiles_dir()
+            cfg = size if os.path.dirname(ppath).lower().startswith(lib.lower()) else None
             if new_part:
                 tmpl = self._sw_app.GetUserPreferenceStringValue(8)
                 doc = self._new_document(tmpl, 0, 0, 0)

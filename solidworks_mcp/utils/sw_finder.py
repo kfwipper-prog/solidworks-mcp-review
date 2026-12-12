@@ -71,7 +71,13 @@ class SolidWorksFinder:
         Returns:
             Path to SLDWORKS.exe or None if not found
         """
-        # Try registry first
+        # An exe or install folder set by environment variable or config.json (paths.py) wins
+        from .. import paths
+        for cand in (paths.exe_path(), os.path.join(paths.install_dir(), "SLDWORKS.exe")):
+            if cand and os.path.exists(cand):
+                return cand
+
+        # Try registry
         if HAS_WINREG:
             path = cls._find_from_registry()
             if path:
@@ -223,17 +229,16 @@ class SolidWorksFinder:
                     logger.info(f"Found {template_type} template: {template_path}")
                     return template_path
         
-        # Search ProgramData
-        for pdata_path in cls.PROGRAMDATA_TEMPLATE_PATHS:
+        # Search ProgramData (the configured folder first, then the usual ones)
+        from .. import paths
+        pdata_paths = [os.path.join(paths.programdata_dir(), "SOLIDWORKS", "templates")]
+        for pdata_path in pdata_paths + list(cls.PROGRAMDATA_TEMPLATE_PATHS):
             template_path = os.path.join(pdata_path, template_name)
             if os.path.exists(template_path):
                 logger.info(f"Found {template_type} template in ProgramData: {template_path}")
                 return template_path
                 # Fallback: search extra folders for any template with the right extension
-        import glob
-        extra_dirs = [d for d in [os.environ.get("SOLIDWORKS_MCP_TEMPLATE_DIR")] if d]
-        extra_dirs += sorted(glob.glob(r"C:\Program Files\SOLIDWORKS Corp\SOLIDWORKS\*Templates*"))
-        extra_dirs += sorted(glob.glob(r"C:\ProgramData\SolidWorks\SOLIDWORKS 20*\templates"), reverse=True)
+        extra_dirs = paths.template_dirs()
         prefixes = {"part": "part", "assembly": "assembly", "drawing": ""}
         ext = os.path.splitext(template_name)[1].lower()
         prefix = prefixes[template_type.lower()]

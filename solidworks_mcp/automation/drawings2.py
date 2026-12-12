@@ -33,7 +33,6 @@ from ..constants import SwErrors
 
 logger = logging.getLogger(__name__)
 
-_LANG = r"C:\Program Files\SOLIDWORKS Corp\SOLIDWORKS\lang\english"
 _WELD = {"fillet": "FILL", "plug": "PLUG", "spot": "SPOT", "seam": "SEAM", "backing": "BACK", "butt": "BUTT",
          "square_groove": "BUSQ", "v_groove": "BUSV", "bevel_groove": "BUSB", "u_groove": "BUSU",
          "j_groove": "BUSJ"}
@@ -318,7 +317,8 @@ class DrawingOperations2:
             drw, v, err = self._d2_view(view)
             if err:
                 return err
-            tmpl = template or os.path.join(_LANG, f"standard hole table--{'numbers' if tags == 'numbers' else 'letters'}.sldholtbt")
+            from .. import paths
+            tmpl = template or os.path.join(paths.lang_dir(), f"standard hole table--{'numbers' if tags == 'numbers' else 'letters'}.sldholtbt")
             if not os.path.isfile(tmpl):
                 return self._result(False, f"Template not found: {tmpl}", SwErrors.swInvalidInput)
             e, _d = self._nearest_view_edge(v, self._d2_pt(datum_x, datum_y, datum_z, unit), "line")
@@ -420,7 +420,8 @@ class DrawingOperations2:
             if existing is not None:   # many drawing templates already carry one
                 return self._result(True, "This sheet already has a revision table; add_revision adds rows",
                                     SwErrors.swSuccess, {"rows": self._d2_table_rows(existing), "existing": True})
-            tmpl = template or os.path.join(_LANG, "standard revision block.sldrevtbt")
+            from .. import paths
+            tmpl = template or os.path.join(paths.lang_dir(), "standard revision block.sldrevtbt")
             props = list(_v(sheet, "GetProperties2"))
             xm = self._mm(x) if x is not None else props[5] - 0.01
             ym = self._mm(y) if y is not None else props[6] - 0.01

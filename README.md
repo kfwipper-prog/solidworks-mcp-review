@@ -231,6 +231,13 @@ Folders created at runtime (`captures/`, `weldment_profiles/`, `fasteners/librar
   older than 30 days are deleted. Settings in `config.json`: `audit_log` (true/false),
   `audit_log_dir` ("auto" or a folder), `audit_log_keep_days`; or set the environment variables
   `SOLIDWORKS_MCP_AUDIT=0` (off) and `SOLIDWORKS_MCP_AUDIT_DIR`.
+- **Install folders.** The defaults are a standard install (`C:\Program Files\SOLIDWORKS Corp\SOLIDWORKS`,
+  `C:\ProgramData\SolidWorks`). For another drive or version set an environment variable or the
+  matching `config.json` key: `SOLIDWORKS_MCP_EXE` / `exe_path`, `SOLIDWORKS_MCP_INSTALL_DIR` / `install_dir`,
+  `SOLIDWORKS_MCP_PROGRAMDATA_DIR` / `programdata_dir`, `SOLIDWORKS_MCP_LANG_DIR` / `lang_dir` (BOM, hole
+  table and revision templates), `SOLIDWORKS_MCP_WELDMENT_DIR` / `weldment_profiles_dir`,
+  `SOLIDWORKS_MCP_SWCONST_TLB` / `swconst_tlb`, and `SOLIDWORKS_MCP_TEMPLATE_DIR` for drawing templates.
+  The environment variable wins over `config.json`. All are listed in `solidworks_mcp/paths.py`.
 
 ---
 
