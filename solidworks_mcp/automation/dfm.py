@@ -536,6 +536,21 @@ class DFMOperations:
         return {"recommended_up": up_name, "orientations": mins,
                 "note": "'up' is the model direction that should point up on the printer (away from the bed)."}
 
+    def _dfm_printability(self, doc, info, P):
+        """Add the tessellation print check (polish._printability_data) for the chosen 'up' to the
+        FDM info. The face checks above only count flat overhangs; this one also counts curved
+        faces, and gives bed contact, height, size and whether it fits the build volume."""
+        fn = getattr(self, "_printability_data", None)
+        if fn is None or not info.get("recommended_up"):
+            return
+        try:
+            data = fn(doc, info["recommended_up"].lower(), P["overhang_deg"], P["build_volume_mm"])
+        except Exception as e:
+            info["printability_error"] = str(e)
+            return
+        if data is not None:
+            info["printability"] = data
+
     # ------------------------------------------------------------ tool
     def dfm_check(self, process: str = "mill", document: str = None, highlight: bool = True,
                   params: Dict = None, build_direction: str = None) -> Dict:
@@ -554,6 +569,11 @@ class DFMOperations:
                 if p not in DEFAULTS:
                     return self._result(False, f"Unknown process '{p}': use mill, lathe, plate, fdm or all",
                                         SwErrors.swInvalidInput)
+            if build_direction:
+                build_direction = build_direction.strip().upper()
+                if build_direction not in _AXES:
+                    return self._result(False, f"build_direction must be one of {', '.join(_AXES)}, "
+                                        f"not '{build_direction}'", SwErrors.swInvalidInput)
             faces = self._dfm_faces(doc)
             report = {"document": doc.GetTitle, "faces": len(faces), "processes": {}}
             hl = []
@@ -564,6 +584,8 @@ class DFMOperations:
                 fn = {"mill": self._check_mill, "lathe": self._check_lathe, "plate": self._check_plate,
                       "fdm": lambda d, f, P_, i: self._check_fdm(d, f, P_, i, build_direction)}[p]
                 info = fn(doc, faces, P, issues)
+                if p == "fdm":
+                    self._dfm_printability(doc, info, P)
                 for it in issues:
                     hl.extend(it.pop("_faces", None) or [])
                 counts = {s: sum(1 for i in issues if i["severity"] == s) for s in ("error", "warning", "info")}

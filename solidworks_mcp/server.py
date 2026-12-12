@@ -604,7 +604,7 @@ async def list_tools() -> list[Tool]:
         ),
         Tool(
             name='dfm_check',
-            description="Design-for-manufacturing check of the active part for 3-axis milling (sharp inside corners, small radii vs end mills, deep pockets, hole depth/diameter, thin walls, angled faces, setups), lathe (off-axis features, deep bores, narrow grooves, slenderness), waterjet/laser plate (straight-through only, holes/slots/webs vs thickness) or FDM printing (best orientation, overhangs > 45 deg, bridges, thin walls, small/horizontal holes, build volume). Each issue has severity, why, a fix and a location; problem faces get selected in SolidWorks. Includes the process's design rules to follow when building.",
+            description="Design-for-manufacturing check of the active part for 3-axis milling (sharp inside corners, small radii vs end mills, deep pockets, hole depth/diameter, thin walls, angled faces, setups), lathe (off-axis features, deep bores, narrow grooves, slenderness), waterjet/laser plate (straight-through only, holes/slots/webs vs thickness) or FDM printing (best orientation, overhangs > 45 deg, bridges, thin walls, small/horizontal holes, build volume, and for the chosen orientation the support area under flat and curved faces, bed contact, height and fit). Each issue has severity, why, a fix and a location; problem faces get selected in SolidWorks. Includes the process's design rules to follow when building.",
             inputSchema={'type': 'object', 'properties': {'process': {'type': 'string', 'default': 'mill', 'description': 'mill | lathe | plate | fdm | all, or a comma list'}, 'document': {'type': 'string'}, 'highlight': {'type': 'boolean', 'default': True}, 'params': {'type': 'object', 'description': "Override thresholds, e.g. {'min_inside_radius_mm': 3, 'min_wall_mm': 1.5, 'build_volume_mm': [220,220,250]}"}, 'build_direction': {'type': 'string', 'description': "FDM only: force the 'up' direction (+X,-X,+Y,-Y,+Z,-Z); default picks the best"}}, 'required': []}
         ),
         Tool(
@@ -836,11 +836,6 @@ async def list_tools() -> list[Tool]:
             name='self_test',
             description='Check the whole setup works: builds a 40 x 20 x 10 mm block in a throw-away part, checks the volume, closes ONLY that part and returns to the document that was active. Run after installing.',
             inputSchema={'type': 'object', 'properties': {}, 'required': []}
-        ),
-        Tool(
-            name='check_printability',
-            description='3D-print check of the active part for a build direction (+x..-z): area and faces needing support (downward faces leaning past overhang_deg from vertical), bed contact area, height, size and, with bed_mm [x, y, z], whether it fits.',
-            inputSchema={'type': 'object', 'properties': {'up': {'type': 'string', 'default': '+z'}, 'overhang_deg': {'type': 'number', 'default': 45}, 'bed_mm': {'type': 'array', 'items': {'type': 'number'}}}, 'required': []}
         ),
         Tool(
             name='compare_to_mesh',
@@ -1380,7 +1375,7 @@ async def _call_tool_inner(name: str, arguments: dict) -> list[TextContent]:
         elif name in ['list_faces', 'find_face', 'list_edges', 'select_by_id', 'recognize_holes', 'import_step']:
             result = getattr(sw_automation, name)(**(arguments or {}))
 
-        elif name in ['self_test', 'check_printability', 'compare_to_mesh']:
+        elif name in ['self_test', 'compare_to_mesh']:
             result = getattr(sw_automation, name)(**(arguments or {}))
 
         elif name in ['set_view_scale', 'add_ordinate_dimensions', 'list_tables', 'set_table_cell', 'reorder_feature', 'list_mates', 'move_component', 'draw_ellipse', 'cut_offset_pocket', 'set_appearance']:

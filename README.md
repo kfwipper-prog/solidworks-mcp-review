@@ -58,7 +58,7 @@ Example prompts:
 | **Bodies and assembly edits** | `list_bodies`, `combine_bodies`, `split_body`, `suppress_component`, `replace_component` | Multi-body parts (add, subtract, intersect, split); suppress or swap components, keeping mates |
 | **More drawing tools** | `add_detail_view`, `add_auxiliary_view`, `add_broken_out_section`, `add_hole_table`, `add_revision_table`, `add_center_marks`, `add_weld_symbol`, `set_custom_properties`, `get_custom_properties`, `activate_sheet`, `export_pack` | Detail/auxiliary/broken-out views, hole and revision tables, center marks, weld symbols, custom properties, PDF + DXF + STEP in one call |
 | **Finding geometry** | `list_faces`, `find_face`, `list_edges`, `select_by_id`, `recognize_holes`, `import_step` | Pick faces by description ("top", "largest_hole", "hole:8") instead of coordinates, ids that survive later features, holes of imported STEP parts |
-| **Checks** | `self_test`, `check_printability`, `compare_to_mesh` | Verify the setup, 3D-print overhang/bed check, compare a part with an STL scan or export |
+| **Checks** | `self_test`, `compare_to_mesh` | Verify the setup, compare a part with an STL scan or export (the 3D-print check is `dfm_check(process="fdm")`) |
 | **Sketch editing** | `add_sketch_dimension`, `add_sketch_relation`, `draw_ellipse`, `sketch_point`, `mirror_sketch`, `sketch_linear_pattern`, `trim_sketch`, `toggle_construction`, `convert_face_edges` | Drive sketches with dimensions and relations, mirror/pattern/trim entities, copy face outlines |
 | **Reference geometry** | `create_ref_point`, `create_coordinate_system`, `create_helix` | Points at face centres, edge midpoints and arc centres; coordinate systems; helices for springs |
 | **Feature tree** | `reorder_feature`, `create_feature_folder`, `set_rollback`, `cut_offset_pocket`, `delete_face`, `full_round_fillet`, `set_appearance` | Reorder, group and roll back features; pockets that follow a face outline; remove holes/fillets by deleting faces; full-round fillets; colours |
@@ -240,7 +240,9 @@ Folders created at runtime (`captures/`, `weldment_profiles/`, `fasteners/librar
   The environment variable wins over `config.json`. All are listed in `solidworks_mcp/paths.py`.
 - **Renamed tools.** Some tools have clearer names now: `edit_note` is `edit_drawing_note`,
   `fillet_internal_edges` is `fillet_edges_by_type`, `show_exploded` is `set_assembly_exploded` and
-  `add_hole` is `add_custom_hole`. `describe_features` is now `list_features(detail="full")`. The old
+  `add_hole` is `add_custom_hole`. `describe_features` is now `list_features(detail="full")`, and `check_printability` is
+  `dfm_check(process="fdm")`, which reports the same support, bed and fit numbers under
+  `printability`. The old
   names still work: the call runs the new tool and the
   reply says the new name. Old names are not in the tool list unless the server is started with
   `SOLIDWORKS_MCP_LIST_ALIASES=1`. The full list is in `solidworks_mcp/tool_aliases.py`.
