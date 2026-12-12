@@ -66,7 +66,7 @@ Example prompts:
 | **Assembly layout** | `pattern_components`, `circular_pattern_components`, `mirror_components`, `explode_assembly`, `set_assembly_exploded` | Linear and circular component patterns, mirrored copies, exploded views with explode/collapse |
 | **Drawing housekeeping** | `crop_view`, `list_layers`, `create_layer`, `set_layer`, `set_view_exploded` | Crop views, coloured layers for dimensions or notes, exploded assembly drawing views |
 | **Drawing editing** | `set_view_scale`, `set_view_display_mode`, `add_projected_view`, `delete_view`, `add_ordinate_dimensions`, `list_tables`, `set_table_cell`, `edit_drawing_note`, `list_sheets`, `rename_sheet` | View scale and style, projected views, ordinate dimensions, edit BOM/hole/revision table cells and notes, sheets |
-| **Features** | `revolve_sketch`, `shell`, `linear_pattern`, `circular_pattern`, `mirror_features`, `create_ref_plane`, `create_axis`, `select_edge`, `select_face`, `set_material`, `export_file`, `delete_feature` | Everyday modeling operations; export STEP/STL/IGES/Parasolid/3MF/PDF/DXF |
+| **Features** | `revolve_sketch`, `shell`, `linear_pattern`, `circular_pattern`, `mirror_features`, `create_ref_plane`, `create_axis`, `select_geometry`, `set_material`, `export_file`, `delete_feature` | Everyday modeling operations; export STEP/STL/IGES/Parasolid/3MF/PDF/DXF |
 
 The original tools (documents, sketches, extrude/cut, fillet/chamfer, units, `execute_python`) are
 unchanged in behavior and still listed below.
@@ -242,7 +242,8 @@ Folders created at runtime (`captures/`, `weldment_profiles/`, `fasteners/librar
   `fillet_internal_edges` is `fillet_edges_by_type`, `show_exploded` is `set_assembly_exploded` and
   `add_hole` is `add_custom_hole`. `describe_features` is now `list_features(detail="full")`, and `check_printability` is
   `dfm_check(process="fdm")`, which reports the same support, bed and fit numbers under
-  `printability`. `recognize_holes` is `analyze_part(each_hole=true)` (`holes` and `hole_sizes`). The old
+  `printability`. `recognize_holes` is `analyze_part(each_hole=true)` (`holes` and `hole_sizes`).
+  `select_face` and `select_edge` are `select_geometry(kind="face")` and `select_geometry(kind="edge")`. The old
   names still work: the call runs the new tool and the
   reply says the new name. Old names are not in the tool list unless the server is started with
   `SOLIDWORKS_MCP_LIST_ALIASES=1`. The full list is in `solidworks_mcp/tool_aliases.py`.

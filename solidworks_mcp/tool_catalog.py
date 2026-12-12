@@ -54,7 +54,7 @@ GROUPS: Dict[str, List[str]] = {
     "Sheet Metal": ["create_base_flange", "add_edge_flange", "set_flat_pattern"],
     "Weldment": ["create_tube_frame", "get_cut_list"],
     "Selection": [
-        "select_edge", "select_face", "select_by_id", "find_face", "list_faces", "list_edges",
+        "select_geometry", "select_by_id", "find_face", "list_faces", "list_edges",
         "get_selection", "clear_selection",
     ],
     "Model Info": [
@@ -223,13 +223,13 @@ DESCRIPTIONS: Dict[str, str] = {
         "first and the result warns when it is not. " + U),
     "fillet_edges": (
         "Constant-radius fillet on the edges selected now (select them first with "
-        "select_edge, select_by_id or find_face). " + U + " Returns the radius used."),
+        "select_geometry (kind=edge) or select_by_id). " + U + " Returns the radius used."),
     "chamfer_edges": (
         "Distance-angle chamfer (angle in degrees, default 45) on the edges selected now "
-        "(select_edge first). " + U),
+        "(select them first with select_geometry, kind=edge). " + U),
     "shell": (
         "Hollow the part to a wall thickness, removing the face(s) selected now as openings "
-        "(select them first with select_face or find_face; at least one is required). "
+        "(select them first with select_geometry (kind=face) or find_face; at least one is required). "
         "outward=true adds the wall outside. " + U),
     "mirror_features": (
         "Mirror one or more features (names from list_features, comma separated) across a "

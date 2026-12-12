@@ -153,10 +153,10 @@ RULES = [
     # --- selection / geometry picks ----------------------------------------------------
     (r"no edges selected",
      Fix("Select the edges first. Find them with list_edges (or find_face for faces), then "
-         "select_by_id or select_edge, then call this tool again.", "list_edges")),
+         "select_by_id or select_geometry (kind=edge), then call this tool again.", "list_edges")),
     (r"no face selected|nothing selected",
      Fix("Select the face(s) first. Find them with list_faces or find_face, then select_by_id "
-         "or select_face, then call this tool again.", "list_faces")),
+         "or select_geometry (kind=face), then call this tool again.", "list_faces")),
     (r"no (visible )?edge within|no edge near|no straight edge near|no sheet edge",
      Fix("No edge passes within 1 mm of that point. Use an exact point on the edge: "
          "list_edges gives points for parts; in drawings use MODEL coordinates of a visible "

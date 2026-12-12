@@ -604,7 +604,7 @@ class FeatureOperations:
             _types = [_sm.GetSelectedObjectType3(i, -1) for i in range(1, _sm.GetSelectedObjectCount2(-1) + 1)]
             if not any(t in (1, 2) for t in _types):  # swSelEDGES / swSelFACES
                 return self._result(False,
-                    "No edges selected. Use select_edge first.",
+                    "No edges selected. Use select_geometry (kind=edge) first.",
                     SwErrors.swFeatureError)
             radius_m = self._units.to_meters(radius, unit)
             
@@ -664,7 +664,7 @@ class FeatureOperations:
             _types = [_sm.GetSelectedObjectType3(i, -1) for i in range(1, _sm.GetSelectedObjectCount2(-1) + 1)]
             if not any(t in (1, 2) for t in _types):  # swSelEDGES / swSelFACES
                 return self._result(False,
-                    "No edges selected. Use select_edge first.",
+                    "No edges selected. Use select_geometry (kind=edge) first.",
                     SwErrors.swFeatureError)
             import math
             dist_m = self._units.to_meters(distance, unit)
@@ -899,4 +899,3 @@ class FeatureOperations:
     # Edge Selection Helper
     # ========================================================================
     
-    # (old placeholder select_edge removed; real one is above)
