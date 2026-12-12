@@ -337,7 +337,7 @@ class ExtendedOperations:
             return self._result(False, f"Error: {e}", SwErrors.swFeatureError)
 
     def shell(self, thickness: float = 2, outward: bool = False, unit: str = None) -> Dict:
-        """Hollow the part. Select the face(s) to remove first with select_face."""
+        """Hollow the part. Select the face(s) to remove first with select_geometry (kind=face)."""
         try:
             doc, err = self.get_active_doc()
             if err:
@@ -345,7 +345,7 @@ class ExtendedOperations:
             sm = doc.SelectionManager
             types = [sm.GetSelectedObjectType3(i, -1) for i in range(1, sm.GetSelectedObjectCount2(-1) + 1)]
             if 2 not in types:  # swSelFACES
-                return self._result(False, "No face selected. Select the face(s) to remove with select_face first.",
+                return self._result(False, "No face selected. Select the face(s) to remove with select_geometry (kind=face) first.",
                                     SwErrors.swFeatureError)
             before = set(self._feature_names(doc))
             doc.InsertFeatureShell(self._units.to_meters(thickness, unit), bool(outward))

@@ -118,7 +118,7 @@ def test_call_tool_writes_one_line(monkeypatch, tmp_path):
     monkeypatch.setattr(server, "audit_log", log)
     monkeypatch.setattr(server, "sw_automation", Ok())
     asyncio.run(server.call_tool("list_components", {"unit": "mm"}))
-    asyncio.run(server.call_tool("select_edge", {}))   # KeyError path
+    asyncio.run(server.call_tool("insert_component", {}))   # KeyError path
     a, b = _lines(log.path_for())
     assert (a["tool"], a["success"], a["args"]) == ("list_components", True, {"unit": "mm"})
-    assert (b["tool"], b["success"]) == ("select_edge", False)
+    assert (b["tool"], b["success"]) == ("insert_component", False)

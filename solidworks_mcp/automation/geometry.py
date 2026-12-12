@@ -4,11 +4,14 @@ Finding geometry (SolidWorks 2026)
 Pick faces and edges by what they are instead of by coordinates, and keep a handle on them.
 
 - list_faces / list_edges: every face (plane, cylinder, cone...) or edge of the active part with
-  area or length, normal or axis, diameter, a point ON it (feed it to select_face, add_custom_hole,
+  area or length, normal or axis, diameter, a point ON it (feed it to select_geometry, add_custom_hole,
   create_sketch_on_face...) and a stable id.
 - find_face: "top", "+x", "largest", "largest_hole", "hole:8"... -> that face, selected.
 - select_by_id: re-select a face/edge by the id from list_faces / list_edges / find_face. Ids are
   SolidWorks persistent references, so they survive rebuilds and later features.
+- select_geometry: the face or edge nearest a point (kind=face|edge). It replaces the select_face
+  and select_edge tools (old names kept in tool_aliases.py); those methods stay, other code and
+  tests/live call them.
 - recognize_holes: holes grouped by diameter, with axis, centre and depth (also for imported parts).
   As a tool it is now analyze_part(each_hole=true) (tool_aliases.py); the method stays for the
   spec and drawing planners and tests/live.
@@ -242,6 +245,23 @@ class GeometryOperations:
         except Exception as e:
             logger.error(f"list_edges error: {e}\n{traceback.format_exc()}")
             return self._result(False, f"Error: {e}", SwErrors.swUnknownError)
+
+    # ------------------------------------------------------------------ by point
+    def select_geometry(self, kind: str, x: float, y: float, z: float, append: bool = False,
+                        component: str = None, unit: str = None) -> Dict:
+        """Select the face or edge nearest a point: kind=face runs select_face (works on hidden
+        faces; component for a point in that part's own coordinates in an assembly), kind=edge
+        runs select_edge."""
+        k = (kind or "").strip().lower()
+        if k == "face":
+            return self.select_face(x, y, z, append=append, component=component, unit=unit)
+        if k == "edge":
+            if component:
+                return self._result(False, "component works only with kind=face; for an edge in an "
+                                    "assembly, open the part or use list_edges and select_by_id",
+                                    SwErrors.swInvalidInput)
+            return self.select_edge(x, y, z, append=append, unit=unit)
+        return self._result(False, f"kind must be face or edge, not {kind!r}", SwErrors.swInvalidInput)
 
     # ------------------------------------------------------------------ ids
     def select_by_id(self, id: str, append: bool = False, mark: int = 0) -> Dict:

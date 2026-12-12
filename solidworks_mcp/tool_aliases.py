@@ -60,6 +60,8 @@ ALIASES: Dict[str, Alias] = {
     # merges (issue #8)
     "describe_features": Alias("list_features", fixed={"detail": "full"}),
     "recognize_holes": Alias("analyze_part", fixed={"each_hole": True}),
+    "select_face": Alias("select_geometry", fixed={"kind": "face"}),
+    "select_edge": Alias("select_geometry", fixed={"kind": "edge"}),
     "check_printability": Alias(
         "dfm_check", fixed={"process": "fdm"}, adapt=_printability_args,
         old_props={"up": {"type": "string", "default": "+z",

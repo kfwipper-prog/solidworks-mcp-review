@@ -116,10 +116,10 @@ def test_format_shows_args():
 def test_dispatcher_exception_gets_hint(monkeypatch):
     """A KeyError (missing required argument) inside call_tool comes back with a hint."""
     class Boom:
-        def select_edge(self, *a, **kw):
-            raise AssertionError("not reached: arguments['x'] raises first")
+        def insert_component(self, *a, **kw):
+            raise AssertionError("not reached: arguments['filepath'] raises first")
     monkeypatch.setattr(server, "sw_automation", Boom())
-    out = asyncio.run(server.call_tool("select_edge", {}))[0].text
+    out = asyncio.run(server.call_tool("insert_component", {}))[0].text
     assert out.startswith("[ERROR]")
     assert "required argument" in out
 

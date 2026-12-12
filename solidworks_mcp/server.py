@@ -318,21 +318,6 @@ async def list_tools() -> list[Tool]:
             }
         ),
         Tool(
-            name="select_edge",
-            description="Select the model edge nearest a point (x, y, z). Use before fillet_edges / chamfer_edges. Set append=true to select several edges.",
-            inputSchema={
-                "type": "object",
-                "properties": {
-                    "x": {"type": "number", "description": "X of a point on the edge"},
-                    "y": {"type": "number", "description": "Y of a point on the edge"},
-                    "z": {"type": "number", "description": "Z of a point on the edge"},
-                    "append": {"type": "boolean", "default": False, "description": "Add to the current selection"},
-                    "unit": {"type": "string", "description": "Unit"}
-                },
-                "required": ["x", "y", "z"]
-            }
-        ),
-        Tool(
             name="insert_component",
             description="Insert a saved part or sub-assembly file into the active assembly. The part's bounding-box CENTER is placed at (x, y, z). The first component inserted is fixed.",
             inputSchema={
@@ -368,9 +353,9 @@ async def list_tools() -> list[Tool]:
             inputSchema={'type': 'object', 'properties': {'filepath': {'type': 'string', 'description': 'Full output path including extension'}, 'overwrite': {'type': 'boolean', 'default': False, 'description': 'Allow replacing an existing file at filepath, export or SolidWorks file (only if the user said so)'}}, 'required': ['filepath']}
         ),
         Tool(
-            name="select_face",
-            description="Select the face nearest a point (within 1 mm). Works on hidden faces. In an assembly give the component name and a point in that part's own coordinates.",
-            inputSchema={'type': 'object', 'properties': {'x': {'type': 'number'}, 'y': {'type': 'number'}, 'z': {'type': 'number'}, 'append': {'type': 'boolean', 'default': False, 'description': 'Add to current selection'}, 'component': {'type': 'string', 'description': 'Component name in an assembly, e.g. bracket-1'}, 'unit': {'type': 'string', 'description': 'Unit (mm, inch, m)'}}, 'required': ['x', 'y', 'z']}
+            name="select_geometry",
+            description="Select the face or edge nearest a point (x, y, z), within 1 mm; works on hidden faces and edges. kind=face or edge. Use before fillet_edges / chamfer_edges (edges) or shell / create_sketch_on_face (faces); append=true adds to the selection. In an assembly give the component name and a point in that part's own coordinates (faces only). To pick by description use find_face; to re-select by id use select_by_id.",
+            inputSchema={'type': 'object', 'properties': {'kind': {'type': 'string', 'enum': ['face', 'edge']}, 'x': {'type': 'number'}, 'y': {'type': 'number'}, 'z': {'type': 'number'}, 'append': {'type': 'boolean', 'default': False, 'description': 'Add to current selection'}, 'component': {'type': 'string', 'description': 'Component name in an assembly, e.g. bracket-1 (faces only)'}, 'unit': {'type': 'string', 'description': 'Unit (mm, inch, m)'}}, 'required': ['kind', 'x', 'y', 'z']}
         ),
         Tool(
             name="clear_selection",
@@ -394,7 +379,7 @@ async def list_tools() -> list[Tool]:
         ),
         Tool(
             name="shell",
-            description="Hollow the part leaving walls of the given thickness. First select the face(s) to remove with select_face.",
+            description="Hollow the part leaving walls of the given thickness. First select the face(s) to remove with select_geometry (kind=face) or find_face.",
             inputSchema={'type': 'object', 'properties': {'thickness': {'type': 'number', 'default': 2}, 'outward': {'type': 'boolean', 'default': False}, 'unit': {'type': 'string', 'description': 'Unit (mm, inch, m)'}}, 'required': []}
         ),
         Tool(
@@ -804,7 +789,7 @@ async def list_tools() -> list[Tool]:
         ),
         Tool(
             name='list_faces',
-            description='Faces of the active part: kind (plane, hole, cylinder, cone, sphere, other), area, outward normal or axis and diameter, a point ON the face (use it with select_face, create_sketch_on_face, add_custom_hole...) and a stable id for select_by_id. Filter with kind.',
+            description='Faces of the active part: kind (plane, hole, cylinder, cone, sphere, other), area, outward normal or axis and diameter, a point ON the face (use it with select_geometry, create_sketch_on_face, add_custom_hole...) and a stable id for select_by_id. Filter with kind.',
             inputSchema={'type': 'object', 'properties': {'kind': {'type': 'string'}, 'limit': {'type': 'integer', 'default': 200}}, 'required': []}
         ),
         Tool(
@@ -1317,12 +1302,8 @@ async def _call_tool_inner(name: str, arguments: dict) -> list[TextContent]:
                 arguments.get("unit")
             )
         
-        elif name == "select_edge":
-            result = sw_automation.select_edge(
-                arguments["x"], arguments["y"], arguments["z"],
-                arguments.get("append", False),
-                arguments.get("unit")
-            )
+        elif name == "select_geometry":
+            result = sw_automation.select_geometry(**arguments)
 
         elif name == "insert_component":
             result = sw_automation.insert_component(
@@ -1331,7 +1312,7 @@ async def _call_tool_inner(name: str, arguments: dict) -> list[TextContent]:
                 arguments.get("unit")
             )
 
-        elif name in ["draw_centerline", "get_mass_properties", "set_material", "export_file", "select_face", "clear_selection", "create_ref_plane", "create_axis", "revolve_sketch", "shell", "linear_pattern", "circular_pattern", "mirror_features", "add_custom_hole", "delete_feature", "list_components", "add_mate", "create_drawing"]:
+        elif name in ["draw_centerline", "get_mass_properties", "set_material", "export_file", "clear_selection", "create_ref_plane", "create_axis", "revolve_sketch", "shell", "linear_pattern", "circular_pattern", "mirror_features", "add_custom_hole", "delete_feature", "list_components", "add_mate", "create_drawing"]:
             result = getattr(sw_automation, name)(**(arguments or {}))
 
         elif name in ['analyze_part', 'create_detailed_drawing', 'list_drawing_items', 'add_drawing_dimension', 'edit_drawing_dimension', 'add_drawing_note', 'move_drawing_item', 'delete_drawing_item', 'add_centerline_circle', 'add_section_view', 'set_title_block', 'add_revision']:
