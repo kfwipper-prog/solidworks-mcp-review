@@ -58,7 +58,7 @@ GROUPS: Dict[str, List[str]] = {
         "get_selection", "clear_selection",
     ],
     "Model Info": [
-        "get_mass_properties", "list_features", "describe_features", "recognize_holes",
+        "get_mass_properties", "list_features", "recognize_holes",
         "analyze_part", "capture_view", "snapshot_model", "compare_to_snapshot",
     ],
     "Parameters": [
@@ -254,9 +254,11 @@ DESCRIPTIONS: Dict[str, str] = {
     "clear_selection": "Clear everything selected in the active document.",
     # Model info
     "list_features": (
-        "Feature tree of the active document in order: each feature's name, type and whether "
-        "it is suppressed. Read-only. For sketch contents and dimensions use "
-        "describe_features."),
+        "Feature tree of the active document in order. detail='summary' (default): every "
+        "feature's name, type and whether it is suppressed. detail='full': each model feature's "
+        "kind (base/boss/cut extrude, fillet, hole...), its sketch contents (lines, arcs, circle "
+        "diameters), dimensions and where its faces are; use it with capture_view before "
+        "rename_features. Read-only."),
     # Assembly
     "list_components": (
         "Components of the active assembly: name (e.g. bracket-1), file, position and whether "
@@ -378,7 +380,6 @@ TOOL_PROPS: Dict[str, Dict[str, str]] = {
         "parameters": ('[{"name": "Wall_Thickness", "dimensions": ["D1@Boss-Extrude1", ...], '
                        '"value": "3mm" (optional; default the first dimension\'s value)}]'),
         "allow_change": "true keeps the result even if the geometry changes."},
-    "describe_features": {"include_sketches": "true also lists sketches as their own entries."},
     "rename_features": {"renames": '{"old name": "new name", ...}'},
     "bulk_edit_features": {"dimension": "Which dimension of each feature, e.g. D1 (default) or D2."},
     "fillet_edges_by_type": {

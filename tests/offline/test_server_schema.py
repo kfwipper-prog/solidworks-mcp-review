@@ -15,7 +15,7 @@ import solidworks_mcp.server as server
 from solidworks_mcp.automation import SolidWorksAutomation
 
 # Tools the server answers itself, without one automation method of the same name.
-LOCAL_TOOLS = {"get_solidworks_info", "list_features", "close_sketch", "get_sketch_status",
+LOCAL_TOOLS = {"get_solidworks_info", "close_sketch", "get_sketch_status",
                "set_units", "execute_python",
                "check_flat_dxf"}   # a pure file check, handled in server.py (tests/offline/test_dxfcheck.py)
 

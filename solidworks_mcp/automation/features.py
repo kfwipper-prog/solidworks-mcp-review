@@ -829,52 +829,72 @@ class FeatureOperations:
             return self._result(False, f"Error: {e}", SwErrors.swFeatureError)
 
     # ========================================================================
-    # List Features (FIXED: properties not methods)
+    # List Features (one tool: summary list, or detail="full" for describe_features)
     # ========================================================================
-    
-    def list_features(self) -> Dict:
+
+    def list_features(self, detail: str = "summary", document: str = None,
+                      include_sketches: bool = False) -> Dict:
+        """Feature tree of a document in order.
+
+        detail="summary" (default): every feature, origin and planes included, with name, type and
+        suppressed. detail="full": model features only, with what each is, its sketch contents,
+        dimensions and where its faces are (this was describe_features; include_sketches also lists
+        sketches as their own entries).
         """
-        List all features in the active document
-        FIXED v4.0: Uses properties (FirstFeature, GetNextFeature, GetTypeName2)
-        instead of method calls for SW 2025 compatibility.
-        """
+        detail = (detail or "summary").strip().lower()
+        if detail == "full":
+            return self.describe_features(document=document, include_sketches=include_sketches)
+        if detail != "summary":
+            return self._result(False, f"detail must be 'summary' or 'full', not '{detail}'",
+                                SwErrors.swInvalidInput)
         try:
-            doc, err = self.get_active_doc()
+            if document:
+                doc, err = self._mt_doc(document)
+            else:
+                doc, err = self.get_active_doc()
             if err:
                 return err
-            
             features = []
-            
-            # FIXED: Use property access, not method calls
-            feat = doc.FirstFeature
-            
+            # SolidWorks 2025+ exposes these as COM properties, older type libraries as methods.
+            # Never call() a returned feature: a COM object is callable (its default member).
+            try:
+                feat = doc.FirstFeature
+            except AttributeError:
+                feat = doc.FirstFeature()
             while feat is not None:
                 try:
-                    name = feat.Name
-                    # FIXED: GetTypeName2 is a property in SW 2025
-                    feat_type = feat.GetTypeName2
-                    
-                    features.append({
-                        "name": name,
-                        "type": feat_type,
-                    })
-                except:
-                    pass
-                
-                # FIXED: GetNextFeature is a property in SW 2025
+                    try:
+                        name = feat.Name
+                    except Exception:
+                        name = "<unknown>"
+                    try:
+                        feat_type = feat.GetTypeName2
+                        if callable(feat_type):
+                            feat_type = feat_type()
+                    except Exception:
+                        try:
+                            feat_type = feat.GetTypeName()
+                        except Exception:
+                            feat_type = "<unknown>"
+                    try:
+                        suppressed = feat.IsSuppressed
+                        if not isinstance(suppressed, bool):
+                            suppressed = feat.IsSuppressed()
+                    except Exception:
+                        suppressed = False
+                    features.append({"name": name, "type": feat_type, "suppressed": bool(suppressed)})
+                except Exception as e:
+                    features.append({"name": "<error>", "type": str(e), "suppressed": False})
                 try:
                     feat = feat.GetNextFeature
-                except:
+                except Exception:
                     break
-            
-            return self._result(True, f"{len(features)} features found",
-                              SwErrors.swSuccess,
-                              {"features": features, "count": len(features)})
-            
+            return self._result(True, f"{len(features)} features found", SwErrors.swSuccess,
+                                {"features": features, "count": len(features)})
         except Exception as e:
             logger.error(f"List features error: {e}\n{traceback.format_exc()}")
             return self._result(False, f"Error: {e}", SwErrors.swUnknownError)
-    
+
     # ========================================================================
     # Edge Selection Helper
     # ========================================================================

@@ -9,7 +9,7 @@ Author: Samsaam Ali Baig
 Fixes v4.0.0:
 - execute_python now captures stdout/stderr
 - FeatureExtrusion2 with correct 23 params for SW 2025
-- list_features: property access instead of method calls
+- list_features: property access instead of method calls (now FeatureOperations.list_features)
 - extrude_sketch: proper sketch close + select before extrude
 - cut_extrude: proper sketch handling
 - NEW: close_sketch tool
@@ -558,11 +558,6 @@ async def list_tools() -> list[Tool]:
             inputSchema={'type': 'object', 'properties': {'parameters': {'type': 'array', 'items': {'type': 'object', 'properties': {'name': {'type': 'string', 'description': 'Variable name, e.g. Wall_Thickness'}, 'dimensions': {'type': 'array', 'items': {'type': 'string'}, 'description': 'Dimension names like D1@Boss-Extrude1, D2@Sketch3'}, 'value': {'type': 'string', 'description': 'Optional value/expression, e.g. 3mm or "Plate_Width" - 20mm. Default: the dimensions\' current value.'}}, 'required': ['name', 'dimensions']}}, 'document': {'type': 'string', 'description': 'Title or path of the document (default: active).'}, 'allow_change': {'type': 'boolean', 'default': False}}, 'required': ['parameters']}
         ),
         Tool(
-            name='describe_features',
-            description='Feature tree with what each feature is: type (base/boss/cut extrude, fillet, hole...), its sketch contents (lines, arcs, circle diameters), dimensions and where its faces are. Use with capture_view before renaming features.',
-            inputSchema={'type': 'object', 'properties': {'document': {'type': 'string', 'description': 'Title or path of the document (default: active).'}, 'include_sketches': {'type': 'boolean', 'default': False}}, 'required': []}
-        ),
-        Tool(
             name='rename_features',
             description='Rename features to meaningful names, e.g. {"Boss-Extrude1": "Base Plate", "Cut-Extrude3": "Motor Mount Holes"}. Equations and dimension names follow automatically. Does not save.',
             inputSchema={'type': 'object', 'properties': {'renames': {'type': 'object', 'additionalProperties': {'type': 'string'}}, 'document': {'type': 'string', 'description': 'Title or path of the document (default: active).'}}, 'required': ['renames']}
@@ -1104,8 +1099,18 @@ async def list_tools() -> list[Tool]:
         ),
         Tool(
             name="list_features",
-            description="List all features in the model.",
-            inputSchema={"type": "object", "properties": {}, "required": []}
+            description="List the features of the model in tree order. detail='summary' gives every feature's "
+                        "name, type and suppressed state; detail='full' describes each model feature (sketch "
+                        "contents, dimensions, where its faces are).",
+            inputSchema={"type": "object", "properties": {
+                "detail": {"type": "string", "enum": ["summary", "full"], "default": "summary",
+                           "description": "summary: name, type, suppressed for every feature (origin and "
+                                          "planes included). full: model features with sketch contents, "
+                                          "dimensions and face positions (was describe_features)."},
+                "document": {"type": "string", "description": "Title or path of the document (default: active)."},
+                "include_sketches": {"type": "boolean", "default": False,
+                                     "description": "detail='full' only: also list sketches as their own entries."}},
+                "required": []}
         ),
         
         # Sketch Management Tools
@@ -1354,7 +1359,7 @@ async def _call_tool_inner(name: str, arguments: dict) -> list[TextContent]:
         elif name in ['fully_define_sketch', 'check_fully_defined']:
             result = getattr(sw_automation, name)(**(arguments or {}))
 
-        elif name in ['get_selection', 'suggest_parameters', 'create_parameters', 'describe_features', 'rename_features', 'bulk_edit_features', 'fillet_edges_by_type', 'snapshot_model', 'compare_to_snapshot']:
+        elif name in ['get_selection', 'suggest_parameters', 'create_parameters', 'rename_features', 'bulk_edit_features', 'fillet_edges_by_type', 'snapshot_model', 'compare_to_snapshot']:
             result = getattr(sw_automation, name)(**(arguments or {}))
 
         elif name in ['draw_spline', 'sweep', 'loft', 'list_configurations', 'add_configuration', 'activate_configuration', 'suppress_feature']:
@@ -1421,7 +1426,7 @@ async def _call_tool_inner(name: str, arguments: dict) -> list[TextContent]:
             result = getattr(sw_automation, name)(**(arguments or {}))
 
         elif name == "list_features":
-            result = _list_features_fixed()
+            result = sw_automation.list_features(**(arguments or {}))
         
         # Sketch Management Tools
         elif name == "close_sketch":
@@ -1805,94 +1810,6 @@ def _execute_python_blocked(code: str):
             return f"execute_python refused: {why}."
     return None
 
-
-# ============================================================================
-# FIXED: list_features
-# ============================================================================
-
-def _list_features_fixed() -> Dict:
-    """
-    List all features in the active document.
-    FIXED v4.1: Property access for SW 2025 (FirstFeature, GetNextFeature, GetTypeName2).
-    """
-    try:
-        doc, err = sw_automation.get_active_doc()
-        if err:
-            return err
-        
-        features = []
-        
-        # FIXED: FirstFeature is a property in SW 2025 COM, not a method
-        try:
-            feat = doc.FirstFeature
-        except AttributeError:
-            feat = doc.FirstFeature()
-        
-        while feat is not None:
-            try:
-                name = ""
-                feat_type = ""
-                suppressed = False
-                
-                try:
-                    name = feat.Name
-                except:
-                    name = "<unknown>"
-                
-                # FIXED: GetTypeName2 is a property in SW 2025 COM
-                try:
-                    feat_type = feat.GetTypeName2
-                    if callable(feat_type):
-                        feat_type = feat_type()
-                except:
-                    try:
-                        feat_type = feat.GetTypeName()
-                    except:
-                        feat_type = "<unknown>"
-                
-                try:
-                    suppressed = feat.IsSuppressed
-                    if not isinstance(suppressed, bool):
-                        suppressed = feat.IsSuppressed()
-                except:
-                    suppressed = False
-                
-                features.append({
-                    "name": name,
-                    "type": feat_type,
-                    "suppressed": bool(suppressed)
-                })
-                
-            except Exception as e:
-                features.append({
-                    "name": "<error>",
-                    "type": str(e),
-                    "suppressed": False
-                })
-            
-            # FIXED: GetNextFeature is a property in SW 2025 COM
-            try:
-                feat = feat.GetNextFeature
-            except:
-                break
-        
-        return {
-            "success": True,
-            "message": f"{len(features)} features found",
-            "error_code": 0,
-            "error_name": "swSuccess",
-            "data": {"features": features, "count": len(features)}
-        }
-        
-    except Exception as e:
-        logger.error(f"List features error: {e}\n{traceback.format_exc()}")
-        return {
-            "success": False,
-            "message": f"Error: {e}",
-            "error_code": 999,
-            "error_name": "swUnknownError",
-            "data": {}
-        }
 
 # ============================================================================
 # NEW: close_sketch handler
