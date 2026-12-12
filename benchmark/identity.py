@@ -20,9 +20,18 @@ Observations (items["observations"]):
   model        {"configuration", "units", "features": [{"id", "type", "count", "members", ...}]}
   annotations  [{"id", "kind" (diameter | linear | radius | note), "view", "attached": [entity ids],
                  "attach_state" ("ok" | "dangling" | "missing" | "unknown" | "selection_failed"),
-                 "value_raw", "raw_units", "display" (text as shown, with nX / Ø prefixes)}]
+                 "value_raw", "raw_units", "display" (text as shown, with nX / Ø prefixes),
+                 "reference" (optional bool: a REF dimension; "(6)" or "6 REF" text also counts)}]
   tables       [{"id", "kind": "hole_table", "view", "units", "origin": {"x": entity, "y": entity},
-                 "rows": [{"tag", "feature", "x_text", "y_text", "size_text"}]}]
+                 "rows": [{"tag", "feature", "x_text", "y_text", "size_text", "tag_visible" (optional,
+                           false when the tag is not shown on the view)}]}]
+               A combined-tag row (one SIZE cell for several holes) lists "features": [...] in place of
+               "feature"; it can show a size, never a location.
+
+Reader-visible evidence only: a dimension whose display text disagrees with its own raw value
+(overridden text) never earns a pass, two controlling callouts on one feature that disagree are a
+conflict, a hole-table row with no visible tag maps to no hole, and a view that shows the wrong
+configuration fails even when another view's configuration could not be read.
 
 Pure Python; no SolidWorks.
 """
@@ -78,6 +87,36 @@ def expected_text(nominal: float, nominal_units: str, display_units: str) -> str
     return f"{v:.3f}" if display_units in ("inch", "in") else f"{v:g}"
 
 
+def raw_mismatch(ann: Dict, display_units: str) -> Optional[Tuple[float, float]]:
+    """(shown, raw) in display units when an annotation's display text disagrees with its own raw
+    value, i.e. the text was overridden; None when they agree or either one is missing."""
+    raw, ru = ann.get("value_raw"), ann.get("raw_units")
+    if not isinstance(raw, (int, float)) or isinstance(raw, bool) or ru not in _TO_MM:
+        return None
+    got = displayed_number(ann.get("display"))
+    if got is None or display_units not in _TO_MM:
+        return None
+    val, dec = got
+    want = to_units(float(raw), ru, display_units)
+    if abs(val - want) <= 0.5 * 10 ** (-dec) + 1e-6:
+        return None
+    return val, want
+
+
+_REF = re.compile(r"^\s*\(.*\)\s*$|(?<![A-Za-z])REF(?![A-Za-z])")
+
+
+def is_reference(ann: Dict) -> bool:
+    """A reference (non-controlling) dimension: flagged, in parentheses, or marked REF."""
+    if ann.get("reference") is True:
+        return True
+    return bool(_REF.search(str(ann.get("display") or "")))
+
+
+def _fmt(v: float) -> str:
+    return f"{v:.4f}".rstrip("0").rstrip(".")
+
+
 # ---------------------------------------------------------------- answer-key validation
 def validate_key(expected: Dict, feature_ids, where="part") -> List[str]:
     """Problems with an identity answer key (empty list when it is fine)."""
@@ -128,13 +167,19 @@ def _sorted(xs, key="id"):
 def _configuration(req, expected, obs) -> _Req:
     want = expected.get("configuration")
     views = obs.get("views") or []
-    if not views or any(v.get("configuration") in (None, "") for v in views):
+    if not views:
         return _Req(NOT_MEASURED, "views do not report the configuration they reference")
-    wrong = [v for v in _sorted(views) if v["configuration"] != want]
+    unread = [str(v.get("id")) for v in _sorted(views) if v.get("configuration") in (None, "")]
+    wrong = [v for v in _sorted(views) if v.get("configuration") not in (None, "") and v["configuration"] != want]
     if wrong:
+        # a view that explicitly shows another configuration fails, whatever the unread views show
         v = wrong[0]
-        return _Req(FAILED, f"view {v['id']} references configuration '{v['configuration']}', expected '{want}'",
-                    view=v["id"], referenced=v["configuration"], expected=want)
+        extra = f"; the configuration of {', '.join(unread)} was not read" if unread else ""
+        return _Req(FAILED, f"view {v['id']} references configuration '{v['configuration']}', expected '{want}'{extra}",
+                    view=v["id"], referenced=v["configuration"], expected=want, missing_evidence=unread)
+    if unread:
+        return _Req(NOT_MEASURED, f"views {', '.join(unread)} do not report the configuration they reference",
+                    missing_evidence=unread)
     return _Req(MET, f"every view references '{want}'")
 
 
@@ -159,21 +204,47 @@ def _size(req, obs, display_units) -> _Req:
             on_value.append((a, st, attached))
         if st == "ok" and attached & want_ents:
             on_entity.append((a, ok))
+    # overridden text: the drawing shows a number its own dimension does not hold
+    for a, _ok in on_entity:
+        mm = raw_mismatch(a, display_units)
+        if mm:
+            shown, raw = mm
+            return _Req(FAILED, f"{a['id']} on {sorted(set(a['attached']) & want_ents)[0]} displays "
+                        f"{a.get('display')} but its value is {_fmt(raw)} {display_units}: the display text "
+                        f"does not match the dimension", annotation=a["id"], shown=a.get("display"),
+                        raw=round(raw, 6), mismatch="raw_display")
+    # two controlling callouts on the feature that disagree
+    ctrl = [(a, displayed_number(a.get("display"))) for a, _ok in on_entity if not is_reference(a)]
+    ctrl = [(a, n[0]) for a, n in ctrl if n is not None]
+    if len({round(v, 6) for _a, v in ctrl}) > 1:
+        ids = [a["id"] for a, _v in ctrl]
+        return _Req(FAILED, f"conflicting controlling {kind} callouts on {', '.join(sorted(want_ents))}: "
+                    + ", ".join(f"{a['id']} shows {a.get('display')}" for a, _v in ctrl),
+                    annotations=ids, shown=[a.get("display") for a, _v in ctrl], conflict=True)
     for a, st, att in on_value:
         if st == "ok" and att & want_ents:
             return _Req(MET, f"{a['id']} shows {a.get('display')} on {sorted(att & want_ents)[0]}", annotation=a["id"])
     if kind == "diameter":
-        # a hole table's size column, on a row tagged to one of the wanted holes
+        # a hole table's size column, on a row whose tag the reader can see
+        untagged = None
         for t, r in _table_rows(obs, want_ents):
             tu = t.get("units") or display_units
             ok = shows(r.get("size_text"), nominal, units, tu)
+            if ok is None:
+                continue
+            if not _tagged(r):
+                untagged = untagged or (t, r)
+                continue
             if ok:
                 return _Req(MET, f"hole table {t['id']} row {r.get('tag')}: {r.get('size_text')}", table=t["id"],
                             tag=r.get("tag"))
-            if ok is False:
-                return _Req(FAILED, f"hole table {t['id']} row {r.get('tag')} ({r['feature']}) shows "
-                            f"{r.get('size_text')}; expected {expected_text(nominal, units, tu)} {tu}",
-                            table=t["id"], tag=r.get("tag"), shown=r.get("size_text"))
+            return _Req(FAILED, f"hole table {t['id']} row {r.get('tag')} ({_row_label(r)}) shows "
+                        f"{r.get('size_text')}; expected {expected_text(nominal, units, tu)} {tu}",
+                        table=t["id"], tag=r.get("tag"), shown=r.get("size_text"))
+        if untagged:
+            t, r = untagged
+            return _Req(FAILED, f"hole table {t['id']}: the row for {_row_label(r)} has no tag, so the hole its "
+                        f"size belongs to cannot be identified", table=t["id"], feature=_row_label(r))
     for a, ok in on_entity:
         if ok is False:
             return _Req(FAILED, f"{a['id']} on {sorted(set(a['attached']) & want_ents)[0]} shows {a.get('display')}; "
@@ -199,12 +270,29 @@ def _size(req, obs, display_units) -> _Req:
                 f"{', '.join(sorted(want_ents))}")
 
 
+def _row_features(r) -> List[str]:
+    """The features a hole-table row stands for: its one "feature", or a combined row's "features"."""
+    fs = r.get("features")
+    if isinstance(fs, list) and fs:
+        return [str(f) for f in fs]
+    return [r["feature"]] if r.get("feature") is not None else []
+
+
+def _row_label(r) -> str:
+    return ", ".join(_row_features(r)) or "?"
+
+
+def _tagged(r) -> bool:
+    """A tag the reader can see on the sheet ties the row to a hole on the view."""
+    return bool(str(r.get("tag") or "").strip()) and r.get("tag_visible", True) is not False
+
+
 def _table_rows(obs, want_ents):
     for t in _sorted(obs.get("tables") or []):
         if t.get("kind") != "hole_table":
             continue
-        for r in sorted(t.get("rows") or [], key=lambda r: str(r.get("feature"))):
-            if r.get("feature") in want_ents:
+        for r in sorted(t.get("rows") or [], key=lambda r: _row_label(r)):
+            if set(_row_features(r)) & want_ents:
                 yield t, r
 
 
@@ -234,6 +322,11 @@ def _location(req, expected, obs, display_units) -> _Req:
             evidence_gap = evidence_gap or (a, st)
             continue
         if att & want_ents and att & datum_ents:
+            mm = raw_mismatch(a, display_units)
+            if mm:
+                return _Req(FAILED, f"{a['id']} locating {sorted(want_ents)[0]} displays {a.get('display')} but its "
+                            f"value is {_fmt(mm[1])} {display_units}: the display text does not match the dimension",
+                            annotation=a["id"], shown=a.get("display"), raw=round(mm[1], 6), mismatch="raw_display")
             return _Req(MET, f"{a['id']} = {a.get('display')} from datum {req['datum']}", annotation=a["id"])
         if att & want_ents and wrong_datum is None:
             wrong_datum = (a, sorted(att - want_ents))
@@ -243,13 +336,14 @@ def _location(req, expected, obs, display_units) -> _Req:
         if t.get("kind") != "hole_table":
             continue
         origin = (t.get("origin") or {}).get(axis)
-        rows = [r for r in t.get("rows") or [] if r.get("feature") in want_ents]
+        # a combined-tag row (several holes, one SIZE cell) cannot locate any one of them
+        rows = [r for r in t.get("rows") or [] if len(_row_features(r)) == 1 and _row_features(r)[0] in want_ents]
         if not rows:
             table_gap = table_gap or (t, None)
             continue
         r = rows[0]
         tu = t.get("units") or display_units
-        if not str(r.get("tag") or "").strip():
+        if not _tagged(r):
             return _Req(FAILED, f"hole table {t['id']}: the row for {r['feature']} has no tag, so the hole it "
                         f"locates cannot be identified", table=t["id"], feature=r["feature"])
         if origin not in datum_ents:
@@ -295,7 +389,7 @@ def _count(req, obs) -> _Req:
             if c is not None:
                 shown.append((a, c))
     if not shown:
-        rows = {r["feature"] for _t, r in _table_rows(obs, want_ents)}
+        rows = {f for _t, r in _table_rows(obs, want_ents) for f in _row_features(r) if f in want_ents}
         if rows:
             shown = [({"id": "hole table rows"}, len(rows))]
     if not shown:
