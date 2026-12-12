@@ -235,6 +235,7 @@ class AssemblyDrawingOperations:
                 out = unique_path(os.path.splitext(path)[0] + ".SLDDRW")
             problem = write_target_problem(out, None, others, overwrite if save_path else False)
             if problem:
+                self.doc_guard.keep(drw)            # the message says it is still open: leave it for the user
                 return self._result(False, problem + " (the drawing was built but not saved; it is still open)",
                                     SwErrors.swFileSaveError, {"view": view.Name, "bom": rows})
             saved, _code, refusal = self._save_as(drw, out, overwrite=overwrite if save_path else False)

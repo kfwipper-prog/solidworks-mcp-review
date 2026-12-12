@@ -9,7 +9,7 @@ import time
 import logging
 import datetime
 import traceback
-from typing import Optional, Dict, Any, Tuple
+from typing import Optional, Dict, Any, List, Tuple
 
 # COM imports
 import win32com.client
@@ -476,6 +476,27 @@ class SolidWorksAutomation:
             self._close_doc(doc)
         except Exception as e:
             logger.debug(f"cleanup close failed: {e}")
+
+    def _cleanup_failed_call(self) -> List[str]:
+        """After a tool failed partway: close the documents this server created or opened during
+        this call (newest first), discarding their unsaved changes. Documents from earlier calls and
+        the user's documents are never touched; every close still goes through the guard. Returns
+        the titles closed. Never raises."""
+        closed = []
+        try:
+            recs = self.doc_guard.made_this_call()
+        except Exception as e:
+            logger.debug(f"cleanup: could not read the guard: {e}")
+            return closed
+        from ..docguard import SCRATCH
+        for rec in recs:
+            try:
+                title = self._get_doc_title(rec.instance)
+                if self._close_doc(rec.instance, quit=rec.kind == SCRATCH) is None:
+                    closed.append(title)
+            except Exception as e:
+                logger.debug(f"cleanup close failed: {e}")
+        return closed
 
     def _save_in_place(self, doc) -> Optional[Dict]:
         """Save3 a document whose file this server wrote. None on success, else an error result."""
