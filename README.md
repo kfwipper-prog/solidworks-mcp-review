@@ -11,7 +11,7 @@ This is an extended fork of [alisamsam/solidworks-mcp](https://github.com/alisam
 by Samsaam Ali Baig. The original server (22 tools: documents, sketches, extrudes, fillets) is
 the foundation; this fork adds over 100 more tools for real engineering work: production drawings,
 Hole Wizard, design-for-manufacturing checks, weldment tube frames, assemblies with fasteners
-and BOMs, sheet metal, sweeps and lofts, GD&T, model inspection and cleanup. **173 tools in total.**
+and BOMs, sheet metal, sweeps and lofts, GD&T, model inspection and cleanup. **174 tools in total.**
 
 > The additions in this fork were developed and tested on **SolidWorks 2026** (Windows 11).
 > Older versions may work but haven't been tested.
