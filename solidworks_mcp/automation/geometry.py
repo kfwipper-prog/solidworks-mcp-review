@@ -10,6 +10,8 @@ Pick faces and edges by what they are instead of by coordinates, and keep a hand
 - select_by_id: re-select a face/edge by the id from list_faces / list_edges / find_face. Ids are
   SolidWorks persistent references, so they survive rebuilds and later features.
 - recognize_holes: holes grouped by diameter, with axis, centre and depth (also for imported parts).
+  As a tool it is now analyze_part(each_hole=true) (tool_aliases.py); the method stays for the
+  spec and drawing planners and tests/live.
 - import_step: open a STEP/IGES file as a new part and report what it is (volume, size, holes).
 
 Directions follow the SolidWorks views: top = +Y, bottom = -Y, front = +Z, back = -Z, right = +X,

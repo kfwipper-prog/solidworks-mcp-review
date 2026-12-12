@@ -311,9 +311,13 @@ class DrawingOperations:
             t += (", EQ SP" if bc["equal"] else "") + f" ON {D}{self._fmt(bc['dia'], unit)} BC"
         return t
 
-    def analyze_part(self, model_path: str = None, unit: str = None) -> Dict:
+    def analyze_part(self, model_path: str = None, unit: str = None, each_hole: bool = False) -> Dict:
         """Summarize a part for drawing: size, outer diameter, and hole groups (sizes, counts,
-        thru/blind, counterbores, bolt circles). Defaults to the active part."""
+        thru/blind, counterbores, bolt circles). Defaults to the active part.
+
+        each_hole=True also lists every hole cylinder on its own (diameter, axis, centre line,
+        depth, in mm whatever `unit` is) and a count per diameter, as `holes` and `hole_sizes`.
+        That was the recognize_holes tool; it works on imported, featureless parts too."""
         try:
             model = self._open_model(model_path)
             if isinstance(model, dict):
@@ -347,6 +351,8 @@ class DrawingOperations:
             od = self._outer_cylinder(model)
             if od:
                 data["outer_diameter"] = round(od["dia"] * k, 4)
+            if each_hole:
+                data["holes"], data["hole_sizes"] = self._geo_holes(model)
             return self._result(True, f"{len(holes)} holes in {len(groups)} group(s)", SwErrors.swSuccess, data)
         except Exception as e:
             logger.error(f"Analyze error: {e}\n{traceback.format_exc()}")
