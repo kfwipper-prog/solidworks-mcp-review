@@ -27,14 +27,11 @@ import pythoncom
 
 from ..constants import SwErrors
 from ..com_helpers import com_val as _v
+from ..geom_math import dot as _dot
 
 logger = logging.getLogger(__name__)
 
 _UP = {"+x": (1, 0, 0), "-x": (-1, 0, 0), "+y": (0, 1, 0), "-y": (0, -1, 0), "+z": (0, 0, 1), "-z": (0, 0, -1)}
-
-
-def _dot(a, b):
-    return sum(x * y for x, y in zip(a, b))
 
 
 def _area(a, b, c):
