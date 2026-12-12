@@ -173,6 +173,139 @@ class SketchOperations:
             
         except Exception as e:
             return self._result(False, f"Error: {e}", SwErrors.swSketchError)
+
+    def close_sketch(self) -> Dict:
+        """
+        Close the active sketch if one is open.
+        Returns sketch status info.
+        """
+        try:
+            doc, err = self.get_active_doc()
+            if err:
+                return err
+        
+            # Check if sketch is active
+            had_active = False
+            try:
+                active_sketch = doc.SketchManager.ActiveSketch
+                had_active = active_sketch is not None
+            except:
+                pass
+        
+            if had_active:
+                try:
+                    doc.SketchManager.InsertSketch(True)
+                except:
+                    try:
+                        doc.InsertSketch2(True)
+                    except:
+                        pass
+            
+                return {
+                    "success": True,
+                    "message": "Sketch closed successfully",
+                    "error_code": 0,
+                    "error_name": "swSuccess",
+                    "data": {"had_active_sketch": True, "action": "closed"}
+                }
+            else:
+                return {
+                    "success": True,
+                    "message": "No active sketch to close",
+                    "error_code": 0,
+                    "error_name": "swSuccess",
+                    "data": {"had_active_sketch": False, "action": "none"}
+                }
+        
+        except Exception as e:
+            logger.error(f"Close sketch error: {e}\n{traceback.format_exc()}")
+            return {
+                "success": False,
+                "message": f"Error: {e}",
+                "error_code": 999,
+                "error_name": "swUnknownError",
+                "data": {"traceback": traceback.format_exc()}
+            }
+
+    def get_sketch_status(self) -> Dict:
+        """
+        Get diagnostic info about the current sketch state.
+        Useful for debugging sketch/extrude issues.
+        """
+        try:
+            doc, err = self.get_active_doc()
+            if err:
+                return err
+        
+            info = {
+                "has_active_sketch": False,
+                "active_sketch_name": None,
+                "sketch_count": 0,
+                "sketch_names": [],
+                "feature_count": 0,
+                "extrusion_count": 0,
+            }
+        
+            # Check active sketch
+            try:
+                active_sketch = doc.SketchManager.ActiveSketch
+                if active_sketch is not None:
+                    info["has_active_sketch"] = True
+                    try:
+                        info["active_sketch_name"] = active_sketch.Name
+                    except:
+                        info["active_sketch_name"] = "<unknown>"
+            except:
+                pass
+        
+            # Walk feature tree (using PROPERTIES not methods)
+            try:
+                feat = doc.FirstFeature
+                while feat is not None:
+                    try:
+                        feat_type = feat.GetTypeName2
+                        if callable(feat_type):
+                            feat_type = feat_type()
+                        info["feature_count"] += 1
+                    
+                        if feat_type == "ProfileFeature":
+                            info["sketch_count"] += 1
+                            info["sketch_names"].append(feat.Name)
+                        elif feat_type == "Extrusion":
+                            info["extrusion_count"] += 1
+                    except:
+                        pass
+                    try:
+                        feat = feat.GetNextFeature
+                    except:
+                        break
+            except:
+                pass
+        
+            # Build readable message
+            status = "OPEN" if info["has_active_sketch"] else "CLOSED"
+            msg = (f"Sketch status: {status}. "
+                   f"Sketches: {info['sketch_count']} {info['sketch_names']}. "
+                   f"Extrusions: {info['extrusion_count']}. "
+                   f"Total features: {info['feature_count']}")
+        
+            return {
+                "success": True,
+                "message": msg,
+                "error_code": 0,
+                "error_name": "swSuccess",
+                "data": info
+            }
+        
+        except Exception as e:
+            logger.error(f"Sketch status error: {e}\n{traceback.format_exc()}")
+            return {
+                "success": False,
+                "message": f"Error: {e}",
+                "error_code": 999,
+                "error_name": "swUnknownError",
+                "data": {"traceback": traceback.format_exc()}
+            }
     
     def draw_line(self, x1: float = 0, y1: float = 0, 
                   x2: float = 100, y2: float = 0, unit: str = None) -> Dict:
