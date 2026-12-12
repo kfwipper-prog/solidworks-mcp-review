@@ -11,7 +11,7 @@ import solidworks_mcp.automation as automation
 from solidworks_mcp.automation import SolidWorksAutomation
 
 MODULES = sorted(m.name for m in pkgutil.walk_packages(solidworks_mcp.__path__, "solidworks_mcp.")
-                 if ".backup_" not in m.name and not m.name.startswith("solidworks_mcp.tests"))
+                 if ".backup_" not in m.name)
 
 # Methods defined in more than one mixin on purpose ({name: class that wins}). The first class in the
 # MRO wins. Empty since drawing.py's old create_detailed_drawing was removed.

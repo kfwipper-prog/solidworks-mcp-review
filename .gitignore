@@ -25,5 +25,4 @@ fasteners/mcmaster/*.SLDPRT
 scripts/wire_*.py
 scripts/patch_*.py
 scripts/history/
-scripts/current_script.vbs
 reference-parts/
