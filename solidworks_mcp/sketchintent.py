@@ -11,6 +11,10 @@ origin):
   dimension;
 * without a face (sketch on a plane), a pair mirrored through the origin gets a construction line
   with its midpoint on the origin;
+* a full grid of equal features (rows x columns, 2 x 2 or more) is located as one pattern: the
+  pitch dimensions run along one row and down one column from the corner hole nearest the outer
+  edges, every other hole is held "in line" with the row and column it belongs to, and a grid
+  centred on the face is made symmetric about the centreline instead of dimensioned from an edge;
 * features in a row get "in line" relations and spacing (pitch) dimensions;
 * anything else is located from the nearest outer edge of the face in each direction, not from
   the origin.
@@ -21,7 +25,10 @@ Input is plain data in sketch coordinates (metres):
              "bbox": (x0, y0, x1, y1)  # rect only}]
     refs:  [{"id", "p1": (x, y), "p2": (x, y)}]   model edges lying in the sketch plane
 
-Output: {"centerlines": [...], "actions": [...], "located": {item_id: {"x": how, "y": how}}}.
+Output: {"centerlines": [...], "actions": [...], "located": {item_id: {"x": how, "y": how}},
+         "patterns": [{"kind": "grid", "rows", "cols", "items": [[ids of row 0], ...],
+                       "pitch": {"x": [...], "y": [...]}, "centred": {"x", "y"}, "anchor"}]}.
+Grid rows run along x and are listed from the anchor corner outwards.
 Action ops (applied in order by sketchdefine.SketchDefineOperations._apply_intent):
 
     centerline  {"id", "axis": "x"|"y", "at", "anchors": [ref_a, ref_b], "p1", "p2"}
@@ -110,6 +117,70 @@ def _same_size(a: Dict, b: Dict, tol: float) -> bool:
     return sa is not None and sb is not None and _close(sa, sb, tol)
 
 
+def _clusters(values: List[float], tol: float) -> List[float]:
+    """Distinct values (each the first of a run of values within tol of each other), ascending."""
+    out: List[float] = []
+    for v in sorted(values):
+        if not out or v - out[-1] > tol:
+            out.append(v)
+    return out
+
+
+def _index(v: float, keys: List[float], tol: float) -> Optional[int]:
+    for i, k in enumerate(keys):
+        if _close(v, k, tol):
+            return i
+    return None
+
+
+def find_grids(items: List[Dict], tol: float = TOL) -> List[Dict]:
+    """Full rectangular grids (2 rows x 2 columns or more) of same-size circles / points.
+
+    Every row/column crossing of a grid has an item; items that do not fit (an extra hole in one
+    row, a different size) are left out. Largest grid first; the rest are searched again.
+    Each grid: {"xs": [...], "ys": [...], "cells": {(row, col): item}} with xs, ys ascending."""
+    groups: List[List[Dict]] = []
+    for it in items:
+        if it["kind"] not in ("circle", "point"):
+            continue
+        for g in groups:
+            if _same_size(g[0], it, tol):
+                g.append(it)
+                break
+        else:
+            groups.append([it])
+    grids = []
+    for g in groups:
+        left = list(g)
+        while len(left) >= 4:
+            xs = _clusters([it["x"] for it in left], tol)
+            ys = _clusters([it["y"] for it in left], tol)
+            cell: Dict[Tuple[int, int], Dict] = {}
+            for it in left:
+                cell.setdefault((_index(it["y"], ys, tol), _index(it["x"], xs, tol)), it)
+            row_cols = [frozenset(c for (r, c) in cell if r == ri) for ri in range(len(ys))]
+            cands = {rc for rc in row_cols if len(rc) >= 2}
+            cands |= {a & b for a in row_cols for b in row_cols if len(a & b) >= 2}
+            best = None
+            for cols in cands:
+                rows = [ri for ri, rc in enumerate(row_cols) if cols <= rc]
+                if len(rows) < 2:
+                    continue
+                key = (len(cols) * len(rows), len(cols), -min(cols), -rows[0])
+                if best is None or key > best[0]:
+                    best = (key, sorted(cols), rows)
+            if best is None:
+                break
+            _, cols, rows = best
+            grid = {"xs": [xs[c] for c in cols], "ys": [ys[r] for r in rows],
+                    "cells": {(i, j): cell[(r, c)] for i, r in enumerate(rows) for j, c in enumerate(cols)}}
+            grids.append(grid)
+            taken = {id(it) for it in grid["cells"].values()}
+            left = [it for it in left if id(it) not in taken]
+    grids.sort(key=lambda gr: -len(gr["cells"]))
+    return grids
+
+
 def plan_intent(items: List[Dict], refs: List[Dict] = None, tol: float = TOL) -> Dict:
     """Plan how to locate each item (see module docstring)."""
     items = [dict(it) for it in (items or [])]
@@ -155,9 +226,62 @@ def plan_intent(items: List[Dict], refs: List[Dict] = None, tol: float = TOL) ->
                     done(b["id"], axis, "spacing")
                 in_row.update(t["id"] for t in g)
 
-    # ---- 1. rows of three or more (a pattern is stronger intent than one mirrored pair in it)
     pairable = [it for it in items if it["kind"] in ("circle", "point")]
     paired = set()
+    patterns: List[Dict] = []
+
+    # ---- 0. full grids (rows x columns): the strongest pattern intent
+    for gr in find_grids(pairable, tol):
+        nr, nc = len(gr["ys"]), len(gr["xs"])
+        rows_i, cols_j = list(range(nr)), list(range(nc))
+        sym = {}
+        for axis, idx, vals in (("x", cols_j, gr["xs"]), ("y", rows_i, gr["ys"])):
+            cl = centerlines[axis]
+            sym[axis] = cl is not None and _close((vals[0] + vals[-1]) / 2, cl["at"], tol)
+            if not sym[axis] and ar[axis] and _bounds(ar[axis]) is not None:
+                # start the chain at the end nearest an outer edge (that edge locates the grid)
+                lo_e = min(r["at"] for r in ar[axis])
+                hi_e = max(r["at"] for r in ar[axis])
+                if hi_e - vals[-1] < (vals[0] - lo_e) - tol:
+                    idx.reverse()
+        G = [[gr["cells"][(r, c)]["id"] for c in cols_j] for r in rows_i]
+        pos = {gr["cells"][(r, c)]["id"]: (gr["xs"][c], gr["ys"][r]) for r in rows_i for c in cols_j}
+
+        def chain(line, axis, mirrored):
+            o = _other(axis)
+            k = _AX[axis]
+            for n, (a, b) in enumerate(zip(line, line[1:])):
+                last = n == len(line) - 2
+                if not (mirrored and last):     # the symmetric relation keeps the far end in line
+                    actions.append({"op": "in_line", "items": [a, b], "axis": o})
+                    done(b, o, "in line")
+                actions.append({"op": "spacing", "items": [a, b], "axis": axis,
+                                "value": abs(pos[b][k] - pos[a][k])})
+                done(b, axis, "grid pitch")
+            if mirrored:
+                cl = centerlines[axis]
+                actions.append({"op": "symmetric", "items": [line[0], line[-1]], "line": cl["id"]})
+                used_lines.add(cl["id"])
+                done(line[0], axis, "symmetric grid")
+                done(line[-1], o, "symmetric grid")
+
+        chain(G[0], "x", sym["x"])
+        chain([row[0] for row in G], "y", sym["y"])
+        for r in range(1, nr):
+            for c in range(1, nc):
+                actions.append({"op": "in_line", "items": [G[r][0], G[r][c]], "axis": "y"})
+                actions.append({"op": "in_line", "items": [G[0][c], G[r][c]], "axis": "x"})
+                done(G[r][c], "y", "in line")
+                done(G[r][c], "x", "in line")
+        in_row.update(i for row in G for i in row)
+
+        def pitches(vals, order):
+            return [abs(vals[b] - vals[a]) for a, b in zip(order, order[1:])]
+        patterns.append({"kind": "grid", "rows": nr, "cols": nc, "items": G,
+                         "pitch": {"x": pitches(gr["xs"], cols_j), "y": pitches(gr["ys"], rows_i)},
+                         "centred": dict(sym), "anchor": G[0][0]})
+
+    # ---- 1. rows of three or more (a pattern is stronger intent than one mirrored pair in it)
     rows(3)
 
     # ---- 2. mirrored pairs (circles / points of one size) not in a row
@@ -242,7 +366,7 @@ def plan_intent(items: List[Dict], refs: List[Dict] = None, tol: float = TOL) ->
     # drop centrelines nothing uses (they would only add under-defined clutter)
     actions = [a for a in actions if a["op"] != "centerline" or a["id"] in used_lines]
     return {"centerlines": [c for c in centerlines.values() if c and c["id"] in used_lines],
-            "actions": actions, "located": located}
+            "actions": actions, "located": located, "patterns": patterns}
 
 
 def summarize(plan: Dict) -> Dict[str, int]:
