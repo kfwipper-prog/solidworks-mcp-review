@@ -419,8 +419,8 @@ async def list_tools() -> list[Tool]:
         ),
         Tool(
             name="create_drawing",
-            description="Create a drawing with front/top/right views (3rd angle) of a saved part or assembly (defaults to the active document), optionally importing model dimensions. Export with export_file('...pdf').",
-            inputSchema={'type': 'object', 'properties': {'model_path': {'type': 'string', 'description': 'Saved .SLDPRT/.SLDASM; default = active document'}, 'scale': {'type': 'number', 'description': 'View scale, e.g. 1 or 0.5'}, 'insert_dimensions': {'type': 'boolean', 'default': True}, 'template': {'type': 'string', 'description': 'Optional .DRWDOT path'}}, 'required': []}
+            description="Create a plain drawing with front/top/right views (3rd angle) of a saved part or assembly (defaults to the active document), with no dimensions, BOM or title block fields. For a dimensioned part drawing use create_detailed_drawing; for an assembly drawing with a BOM and balloons use create_assembly_drawing. Export with export_file('...pdf').",
+            inputSchema={'type': 'object', 'properties': {'model_path': {'type': 'string', 'description': 'Saved .SLDPRT/.SLDASM; default = active document'}, 'scale': {'type': 'number', 'description': 'View scale, e.g. 1 or 0.5'}, 'insert_dimensions': {'type': 'boolean', 'default': False}, 'template': {'type': 'string', 'description': 'Optional .DRWDOT path'}}, 'required': []}
         ),
         Tool(
             name='analyze_part',

@@ -355,7 +355,8 @@ TOOL_PROPS: Dict[str, Dict[str, str]] = {
         "through_all": "true cuts through the whole part (depth is ignored).",
         "cbore_depth": "Counterbore depth " + L + " (with cbore_diameter > diameter)."},
     "add_mate": {"value": "Distance " + L + " (distance mates) or degrees (angle mates)."},
-    "create_drawing": {"insert_dimensions": "true imports the model's dimensions into the views."},
+    "create_drawing": {"insert_dimensions": "true asks SolidWorks to import the model's dimensions. "
+                                         "SW 2026 imports none; use create_detailed_drawing."},
     "add_drawing_dimension": {
         "precision": "Decimal places shown.",
         "tol_plus": "Upper tolerance " + L + " (with tol_minus: bilateral).",

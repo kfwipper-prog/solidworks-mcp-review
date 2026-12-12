@@ -735,9 +735,14 @@ class ExtendedOperations:
         return chosen
 
     def create_drawing(self, model_path: str = None, scale: float = None,
-                       insert_dimensions: bool = True, template: str = None) -> Dict:
+                       insert_dimensions: bool = False, template: str = None) -> Dict:
         """Create a drawing with front/top/right views (3rd angle) of a saved part or assembly.
-        Defaults to the active document. Export with export_file('...pdf')."""
+        Defaults to the active document. Export with export_file('...pdf').
+
+        Plain views only. insert_dimensions asks SolidWorks to import the model's dimensions
+        (InsertModelAnnotations3), which adds nothing on SW 2026 (docs/PORTING_NOTES.md), so it is
+        off by default and the reply says when it added none. create_detailed_drawing dimensions a
+        part itself; create_assembly_drawing adds the BOM and balloons."""
         try:
             if not self.is_connected:
                 r = self.connect()
@@ -788,11 +793,18 @@ class ExtendedOperations:
             except Exception:
                 pass
             scale_txt = (f"{scale:g}:1" if scale and scale >= 1 else f"1:{1/scale:g}") if scale else "template default"
-            return self._result(True, f"Drawing {drw.GetTitle}: {len(model_views)} views at scale {scale_txt}, "
-                                f"{dims} dimensions",
-                                SwErrors.swSuccess,
-                                {"drawing": drw.GetTitle, "template": tmpl,
-                                 "views": [mv.Name for mv in model_views], "dimensions": dims, "scale": scale})
+            data = {"drawing": drw.GetTitle, "template": tmpl,
+                    "views": [mv.Name for mv in model_views], "dimensions": dims, "scale": scale}
+            msg = f"Drawing {drw.GetTitle}: {len(model_views)} views at scale {scale_txt}, {dims} dimensions"
+            if not dims:
+                hint = ("create_assembly_drawing makes an assembly drawing with a BOM and balloons"
+                        if model_path.lower().endswith(".sldasm") else
+                        "create_detailed_drawing makes a fully dimensioned part drawing")
+                if insert_dimensions:
+                    msg += " (SolidWorks imported no model dimensions; it imports none on SW 2026)"
+                msg += f". For more, {hint}."
+                data["hint"] = hint
+            return self._result(True, msg, SwErrors.swSuccess, data)
         except Exception as e:
             logger.error(f"Drawing error: {e}\n{traceback.format_exc()}")
             return self._result(False, f"Error: {e}", SwErrors.swUnknownError)
