@@ -7,10 +7,10 @@ For each part this makes the detailed drawing (as test_nist_drawings.py does), t
   3. applies the plan, and records what the rule check measured before and after (the tool undoes
      every move itself if the measured drawing got worse).
 
-Results go to test_output/layout_plan_scores.json and the snapshots to test_output/layout_snapshots/.
+Results go to test_output/live/layout_plan_scores.json and the snapshots to test_output/live/layout_snapshots/.
 Replay the snapshots offline with
 
-    python -m research.plan_report --snapshots test_output/layout_snapshots
+    python -m research.plan_report --snapshots test_output/live/layout_snapshots
 
 Set NIST_PARTS_DIR as for test_nist_drawings.py; parts that are not found are skipped. Run only this
 file with  python scripts/run_live_tests.py test_layout_plan_live

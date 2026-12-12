@@ -82,11 +82,11 @@ Run `python -m research.plan_report` to rebuild these tables. The snapshots are 
 `tests/live/test_layout_plan_live.py` does the live part in one run. For CTC-05 and CTC-04 it makes the
 detailed drawing, then on every sheet it plans, saves the sheet as a snapshot, checks that planning moved
 nothing, and applies the plan. It records the penalties that SolidWorks measured in
-`test_output/layout_plan_scores.json` and saves the sheets in `test_output/layout_snapshots/`.
+`test_output/live/layout_plan_scores.json` and saves the sheets in `test_output/live/layout_snapshots/`.
 
 ```
 python scripts/run_live_tests.py test_layout_plan_live
-python -m research.plan_report --snapshots test_output/layout_snapshots
+python -m research.plan_report --snapshots test_output/live/layout_snapshots
 ```
 
 The second command replays the saved sheets offline with the same columns as the table above (start, fix

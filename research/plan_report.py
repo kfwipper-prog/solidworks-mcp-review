@@ -2,7 +2,7 @@
 Before and after penalties of the grouped layout planner (solidworks_mcp/automation/layoutplan.py).
 
     python -m research.plan_report [-o report.md]
-    python -m research.plan_report --snapshots test_output/layout_snapshots [-o report.md]
+    python -m research.plan_report --snapshots test_output/live/layout_snapshots [-o report.md]
 
 Runs, on each snapshot in research/layouts/plan/ (all SYNTHETIC, see research/plan_fixtures.py):
 the starting layout, the current fix loop (``fix_drawing``, run on the snapshot through stand-in COM
