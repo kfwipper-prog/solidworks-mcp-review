@@ -385,11 +385,11 @@ class ExtendedOperations:
         sd.Mark = mark
         return bool(edge.Select4(True, sd))
 
-    def linear_pattern(self, features, count: int, spacing: float,
-                       edge_x: float, edge_y: float, edge_z: float, reverse: bool = False,
-                       count2: int = 1, spacing2: float = 0,
-                       edge2_x: float = None, edge2_y: float = None, edge2_z: float = None,
-                       reverse2: bool = False, unit: str = None) -> Dict:
+    def linear_pattern_features(self, features, count: int, spacing: float,
+                                edge_x: float, edge_y: float, edge_z: float, reverse: bool = False,
+                                count2: int = 1, spacing2: float = 0,
+                                edge2_x: float = None, edge2_y: float = None, edge2_z: float = None,
+                                reverse2: bool = False, unit: str = None) -> Dict:
         """Linear pattern of feature(s). Direction = a model edge, picked by a point on it."""
         try:
             doc, err = self.get_active_doc()
@@ -427,8 +427,10 @@ class ExtendedOperations:
             logger.error(f"Linear pattern error: {e}\n{traceback.format_exc()}")
             return self._result(False, f"Error: {e}", SwErrors.swFeatureError)
 
-    def circular_pattern(self, features, count: int, axis: str,
-                         total_angle: float = 360, reverse: bool = False) -> Dict:
+    linear_pattern = linear_pattern_features   # old tool name, still accepted (tool_aliases.py); tests/live call it
+
+    def circular_pattern_features(self, features, count: int, axis: str,
+                                  total_angle: float = 360, reverse: bool = False) -> Dict:
         """Circular pattern of feature(s) around a reference axis (see create_axis)."""
         try:
             doc, err = self.get_active_doc()
@@ -457,6 +459,8 @@ class ExtendedOperations:
         except Exception as e:
             logger.error(f"Circular pattern error: {e}\n{traceback.format_exc()}")
             return self._result(False, f"Error: {e}", SwErrors.swFeatureError)
+
+    circular_pattern = circular_pattern_features   # old tool name, still accepted (tool_aliases.py); tests/live call it
 
     def mirror_features(self, features, plane: str = "Right") -> Dict:
         """Mirror feature(s) across a plane."""

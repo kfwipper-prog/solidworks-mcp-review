@@ -58,9 +58,9 @@ README "Credits", LICENSE "Third-party notices".
 | `list_faces`, `find_face`, `list_edges`, `select_by_id`, `recognize_holes`, `import_step` | geometry.py | HarrierPigeon, hjbaard (ideas) |
 | `self_test`, `check_printability` (now part of `dfm_check(process="fdm")`), `compare_to_mesh`, `scripts/install.ps1` | polish.py | hjbaard, andrewbartels1 (ideas) |
 | `set_view_scale`, `add_ordinate_dimensions`, `list_tables`, `set_table_cell`, `reorder_feature`, `list_mates`, `move_component`, `draw_ellipse`, `cut_offset_pocket`, `set_appearance` | batch5.py | hjbaard, HarrierPigeon, zachdean |
-| `create_ref_point`, `create_coordinate_system`, `create_helix`, `sketch_point`, `mirror_sketch`, `sketch_linear_pattern`, `toggle_construction`, `trim_sketch`, `convert_face_edges`, `delete_body`, `move_copy_body`, `create_feature_folder`, `set_rollback`, `set_view_display_mode`, `list_sheets`, `rename_sheet`, `delete_view` | batch6.py | andrewbartels1, HarrierPigeon, zachdean |
+| `create_ref_point`, `create_coordinate_system`, `create_helix`, `sketch_point`, `mirror_sketch`, `linear_pattern_sketch` (was `sketch_linear_pattern`), `toggle_construction`, `trim_sketch`, `convert_face_edges`, `delete_body`, `move_copy_body`, `create_feature_folder`, `set_rollback`, `set_view_display_mode`, `list_sheets`, `rename_sheet`, `delete_view` | batch6.py | andrewbartels1, HarrierPigeon, zachdean |
 | `add_sketch_dimension`, `add_sketch_relation`, `delete_face`, `add_projected_view`, `edit_drawing_note` (was `edit_note`), `delete_configuration`, `pack_and_go` | batch7.py | andrewbartels1, HarrierPigeon, zachdean |
-| `full_round_fillet`, `pattern_components`, `circular_pattern_components`, `mirror_components`, `explode_assembly`, `set_assembly_exploded` (was `show_exploded`) | batch8.py | andrewbartels1, hjbaard |
+| `full_round_fillet`, `linear_pattern_components` (was `pattern_components`), `circular_pattern_components`, `mirror_components`, `explode_assembly`, `set_assembly_exploded` (was `show_exploded`) | batch8.py | andrewbartels1, hjbaard |
 | `crop_view`, `list_layers`, `create_layer`, `set_layer`, `set_view_exploded` | batch9.py | zachdean, andrewbartels1 |
 
 Differences from the sources found while testing on SolidWorks 2026:

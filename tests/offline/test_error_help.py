@@ -53,7 +53,7 @@ CASES = [
     ("Active document is not an assembly", "swFeatureError", "add_mate", "list_open_documents"),
     ("Hole Wizard works on parts; open the part first", "swInvalidInput", "hole_wizard",
      "list_open_documents"),
-    ("No axis 'Axis3'", "swInvalidInput", "circular_pattern", "create_axis"),
+    ("No axis 'Axis3'", "swInvalidInput", "circular_pattern_features", "create_axis"),
     ("Mate failed (code 3). The faces may not suit a concentric mate", "swFeatureError",
      "add_mate", "list_mates"),
     ("Export failed (error 2). Check the file extension", "swExportError", "export_file",

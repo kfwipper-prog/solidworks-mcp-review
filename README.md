@@ -59,14 +59,14 @@ Example prompts:
 | **More drawing tools** | `add_detail_view`, `add_auxiliary_view`, `add_broken_out_section`, `add_hole_table`, `add_revision_table`, `add_center_marks`, `add_weld_symbol`, `set_custom_properties`, `get_custom_properties`, `activate_sheet`, `export_pack` | Detail/auxiliary/broken-out views, hole and revision tables, center marks, weld symbols, custom properties, PDF + DXF + STEP in one call |
 | **Finding geometry** | `list_faces`, `find_face`, `list_edges`, `select_by_id`, `analyze_part` (each_hole=true), `import_step` | Pick faces by description ("top", "largest_hole", "hole:8") instead of coordinates, ids that survive later features, holes of imported STEP parts |
 | **Checks** | `self_test`, `compare_to_mesh` | Verify the setup, compare a part with an STL scan or export (the 3D-print check is `dfm_check(process="fdm")`) |
-| **Sketch editing** | `add_sketch_dimension`, `add_sketch_relation`, `draw_ellipse`, `sketch_point`, `mirror_sketch`, `sketch_linear_pattern`, `trim_sketch`, `toggle_construction`, `convert_face_edges` | Drive sketches with dimensions and relations, mirror/pattern/trim entities, copy face outlines |
+| **Sketch editing** | `add_sketch_dimension`, `add_sketch_relation`, `draw_ellipse`, `sketch_point`, `mirror_sketch`, `linear_pattern_sketch`, `trim_sketch`, `toggle_construction`, `convert_face_edges` | Drive sketches with dimensions and relations, mirror/pattern/trim entities, copy face outlines |
 | **Reference geometry** | `create_ref_point`, `create_coordinate_system`, `create_helix` | Points at face centres, edge midpoints and arc centres; coordinate systems; helices for springs |
 | **Feature tree** | `reorder_feature`, `create_feature_folder`, `set_rollback`, `cut_offset_pocket`, `delete_face`, `full_round_fillet`, `set_appearance` | Reorder, group and roll back features; pockets that follow a face outline; remove holes/fillets by deleting faces; full-round fillets; colours |
 | **Bodies, assemblies, configurations** | `delete_body`, `move_copy_body`, `list_mates`, `move_component`, `delete_configuration`, `pack_and_go` | Move/copy/delete bodies, read mates, place components by coordinates and angles, copy an assembly with all its files |
-| **Assembly layout** | `pattern_components`, `circular_pattern_components`, `mirror_components`, `explode_assembly`, `set_assembly_exploded` | Linear and circular component patterns, mirrored copies, exploded views with explode/collapse |
+| **Assembly layout** | `linear_pattern_components`, `circular_pattern_components`, `mirror_components`, `explode_assembly`, `set_assembly_exploded` | Linear and circular component patterns, mirrored copies, exploded views with explode/collapse |
 | **Drawing housekeeping** | `crop_view`, `list_layers`, `create_layer`, `set_layer`, `set_view_exploded` | Crop views, coloured layers for dimensions or notes, exploded assembly drawing views |
 | **Drawing editing** | `set_view_scale`, `set_view_display_mode`, `add_projected_view`, `delete_view`, `add_ordinate_dimensions`, `list_tables`, `set_table_cell`, `edit_drawing_note`, `list_sheets`, `rename_sheet` | View scale and style, projected views, ordinate dimensions, edit BOM/hole/revision table cells and notes, sheets |
-| **Features** | `revolve_sketch`, `shell`, `linear_pattern`, `circular_pattern`, `mirror_features`, `create_ref_plane`, `create_axis`, `select_geometry`, `set_material`, `export_file`, `delete_feature` | Everyday modeling operations; export STEP/STL/IGES/Parasolid/3MF/PDF/DXF |
+| **Features** | `revolve_sketch`, `shell`, `linear_pattern_features`, `circular_pattern_features`, `mirror_features`, `create_ref_plane`, `create_axis`, `select_geometry`, `set_material`, `export_file`, `delete_feature` | Everyday modeling operations; export STEP/STL/IGES/Parasolid/3MF/PDF/DXF |
 
 The original tools (documents, sketches, extrude/cut, fillet/chamfer, units, `execute_python`) are
 unchanged in behavior and still listed below.
@@ -243,7 +243,10 @@ Folders created at runtime (`captures/`, `weldment_profiles/`, `fasteners/librar
   `add_hole` is `add_custom_hole`. `describe_features` is now `list_features(detail="full")`, and `check_printability` is
   `dfm_check(process="fdm")`, which reports the same support, bed and fit numbers under
   `printability`. `recognize_holes` is `analyze_part(each_hole=true)` (`holes` and `hole_sizes`).
-  `select_face` and `select_edge` are `select_geometry(kind="face")` and `select_geometry(kind="edge")`. The old
+  `select_face` and `select_edge` are `select_geometry(kind="face")` and `select_geometry(kind="edge")`.
+  Patterns are named like the mirror tools: `linear_pattern` and `circular_pattern` are
+  `linear_pattern_features` and `circular_pattern_features`, `sketch_linear_pattern` is
+  `linear_pattern_sketch` and `pattern_components` is `linear_pattern_components`. The old
   names still work: the call runs the new tool and the
   reply says the new name. Old names are not in the tool list unless the server is started with
   `SOLIDWORKS_MCP_LIST_ALIASES=1`. The full list is in `solidworks_mcp/tool_aliases.py`.
