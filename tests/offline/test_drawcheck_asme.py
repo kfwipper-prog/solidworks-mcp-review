@@ -279,8 +279,26 @@ def test_unlocated_hole(lines, expect):
         assert len(got) == 1 and got[0]["message"].endswith(f"not located {expect}")
 
 
-def test_circle_at_view_centre_is_exempt():
-    assert final([_loc([])], view_circles={"Drawing View1": [CENTRE]}) == []
+def test_hole_at_the_middle_of_a_plate_is_not_exempt():
+    """The outline centre is not a datum: a plate's centre hole still needs a location."""
+    out = final([_loc([])], view_circles={"Drawing View1": [(*CENTRE, 0.003)]})
+    assert [i["kind"] for i in out] == ["unlocated_hole"]
+
+
+def test_circle_on_a_turned_parts_axis_is_exempt():
+    """End view of a turned part with a lug: the outline circle's centre is the axis, not the outline
+    centre. A bore on the axis is exempt; the lug's hole is not."""
+    ol = (0.050, 0.050, 0.170, 0.150)               # Ø100 body plus a 20 mm lug to the right
+    axis = (0.100, 0.100)
+    v = View(outline=ol)
+    circles = [(*axis, 0.050), (*axis, 0.010), (0.160, 0.100, 0.002)]
+    out = final([_loc([])], views=[v], view_circles={"Drawing View1": circles})
+    msgs = [i["message"] for i in out if i["kind"] == "unlocated_hole"]
+    assert len(msgs) == 1 and "[160.0, 100.0]" in msgs[0]
+
+
+def test_no_axis_exemption_without_circle_sizes():
+    assert [i["kind"] for i in final([_loc([])], view_circles={"Drawing View1": [CENTRE]})] == ["unlocated_hole"]
 
 
 def test_lines_in_another_view_do_not_locate():

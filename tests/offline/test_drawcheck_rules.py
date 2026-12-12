@@ -88,7 +88,9 @@ class Check(DrawingCheckOperations):
         return v.direction
 
     def _pd_view_items(self, v):
-        return [{"kind": "circle", "cs": c} for c in self.view_circles.get(v.Name, [])]
+        # a circle is (x, y) on the sheet, or (x, y, model radius)
+        return [dict({"kind": "circle", "cs": tuple(c[:2])}, **({"r": c[2]} if len(c) > 2 else {}))
+                for c in self.view_circles.get(v.Name, [])]
 
     def _dc_center_marks(self, v):
         return self.marks.get(v.Name, [])
