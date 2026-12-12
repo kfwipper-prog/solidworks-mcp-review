@@ -10,6 +10,7 @@ example the user's own work), the run stops and says so instead.
 
     python scripts/run_live_tests.py                  # every file in tests/live
     python scripts/run_live_tests.py test_batch8 ...  # just these files
+    python scripts/run_live_tests.py --preflight      # check the machine first; opens and changes nothing
 """
 
 import os
@@ -116,7 +117,110 @@ def restart_solidworks(timeout=300):
     raise RuntimeError("SolidWorks did not finish starting within 5 minutes")
 
 
+NIST_KEYS = ("ctc_01", "ctc_03", "ctc_04", "ctc_05", "ftc_06", "ftc_08", "ftc_09", "ftc_11")
+
+
+def _probe_pywin32():
+    import pythoncom  # noqa: F401
+    import win32com.client  # noqa: F401
+    return True
+
+
+def _probe_documents():
+    """Titles of the documents open in the running SolidWorks (raises if it can't be reached)."""
+    import pythoncom
+    pythoncom.CoInitialize()
+    sw = _sw()
+    out, d = [], sw.GetFirstDocument
+    while d is not None:
+        out.append(d.GetTitle)
+        d = d.GetNext
+    return str(sw.RevisionNumber), out
+
+
+def _probe_memory_gb():
+    import psutil
+    gb = [p.memory_info().private / 2 ** 30 for p in psutil.process_iter(["name"])
+          if (p.info["name"] or "").lower() == "sldworks.exe"]
+    return max(gb) if gb else None
+
+
+def preflight(env=None, probes=None):
+    """Check the machine before a live run, without opening, closing or changing anything.
+    Returns [(level, check, message)] with level "ok", "warn" or "fail"; a "fail" means the live
+    tests cannot run as things are."""
+    env = os.environ if env is None else env
+    p = {"pywin32": _probe_pywin32, "running": _sw_running, "documents": _probe_documents,
+         "memory": _probe_memory_gb, "dialogs": _sw_dialogs}
+    p.update(probes or {})
+    out = []
+
+    def run(name):
+        try:
+            return True, p[name]()
+        except Exception as e:
+            return False, f"{type(e).__name__}: {e}"
+
+    ok, v = run("pywin32")
+    out.append(("ok", "pywin32", "installed") if ok else
+               ("fail", "pywin32", f"not importable ({v}); the live tests need Windows with pywin32"))
+    if ok:
+        ok, running = run("running")
+        if not ok or not running:
+            out.append(("fail", "SolidWorks", "not running; start it yourself, the tests never launch it"))
+        else:
+            ok, v = run("documents")
+            if not ok:
+                out.append(("fail", "SolidWorks", f"running but not reachable over COM ({v})"))
+            else:
+                rev, titles = v
+                out.append(("ok", "SolidWorks", f"reachable, revision {rev}"))
+                if titles:
+                    out.append(("warn", "open documents",
+                                f"{len(titles)} open ({', '.join(titles[:5])}{', ...' if len(titles) > 5 else ''}). "
+                                "The tests never touch them, but run_live_tests.py can only restart SolidWorks "
+                                "at the memory limit when nothing is open"))
+                else:
+                    out.append(("ok", "open documents", "none"))
+            ok, dlg = run("dialogs")
+            if ok and dlg:
+                out.append(("warn", "dialogs", f"SolidWorks shows {len(dlg)} dialog(s): {dlg[:3]}; answer them first"))
+            ok, gb = run("memory")
+            try:
+                limit = float(env.get("SW_TEST_MAX_MEM_GB", "10"))
+            except ValueError:
+                limit = None
+                out.append(("fail", "memory limit", "SW_TEST_MAX_MEM_GB is not a number"))
+            if ok and gb is not None and limit is not None:
+                lvl = "warn" if gb > 0.8 * limit else "ok"
+                out.append((lvl, "memory", f"SolidWorks uses {gb:.1f} GB of the {limit:g} GB limit"
+                            + ("; restart it before a long run" if lvl == "warn" else "")))
+    nist = Path(env.get("NIST_PARTS_DIR") or ROOT / "reference-parts" / "nist" / "solidworks_native")
+    found = [k for k in NIST_KEYS if any(nist.glob(f"nist_{k}_*.SLDPRT"))] if nist.is_dir() else []
+    if not found:
+        out.append(("warn", "NIST parts", f"none found in {nist}; set NIST_PARTS_DIR or the NIST tests skip"))
+    else:
+        miss = [k for k in NIST_KEYS if k not in found]
+        out.append(("ok" if not miss else "warn", "NIST parts",
+                    f"{len(found)} of {len(NIST_KEYS)} found" + (f", missing {', '.join(miss)}" if miss else "")))
+    try:
+        d = ROOT / "test_output"
+        d.mkdir(exist_ok=True)
+        probe = d / ".preflight"
+        probe.write_text("ok")
+        probe.unlink()
+        out.append(("ok", "test_output", "writable"))
+    except OSError as e:
+        out.append(("fail", "test_output", f"not writable ({e})"))
+    return out
+
+
 def main(argv):
+    if argv[:1] == ["--preflight"]:
+        rows = preflight()
+        for lvl, name, msg in rows:
+            print(f"[{lvl.upper():4}] {name}: {msg}")
+        return 1 if any(r[0] == "fail" for r in rows) else 0
     files = [LIVE / (a if a.endswith(".py") else a + ".py") for a in argv] or \
         sorted(p for p in LIVE.glob("test_*.py") if not p.name.startswith("test_tmp"))
     py = sys.executable
