@@ -439,8 +439,8 @@ async def list_tools() -> list[Tool]:
         ),
         Tool(
             name='analyze_part',
-            description='Summarize a part for drawing: overall size, outer diameter, and hole groups (count, size, thru/blind, counterbore, bolt circle, centers, ready-made callout text). Defaults to the active part.',
-            inputSchema={'type': 'object', 'properties': {'model_path': {'type': 'string', 'description': 'Saved part path; default = active document'}, 'unit': {'type': 'string', 'description': 'Unit for model points (mm, inch, m)'}}, 'required': []}
+            description='Summarize a part for drawing: overall size, outer diameter, and hole groups (count, size, thru/blind, counterbore, bolt circle, centers, ready-made callout text). each_hole=true also lists every hole cylinder (diameter, axis, centre line, depth in mm) and a count per diameter, also for imported featureless parts. Defaults to the active part.',
+            inputSchema={'type': 'object', 'properties': {'model_path': {'type': 'string', 'description': 'Saved part path; default = active document'}, 'unit': {'type': 'string', 'description': 'Unit for model points (mm, inch, m)'}, 'each_hole': {'type': 'boolean', 'default': False, 'description': 'true also lists every hole cylinder on its own (holes, hole_sizes; mm), as recognize_holes did.'}}, 'required': []}
         ),
         Tool(
             name='create_detailed_drawing',
@@ -823,11 +823,6 @@ async def list_tools() -> list[Tool]:
             inputSchema={'type': 'object', 'properties': {'id': {'type': 'string'}, 'append': {'type': 'boolean', 'default': False}, 'mark': {'type': 'integer', 'default': 0}}, 'required': ['id']}
         ),
         Tool(
-            name='recognize_holes',
-            description='Holes of the active part, including imported featureless parts: diameter, axis, centre line and depth of each, plus a count per diameter.',
-            inputSchema={'type': 'object', 'properties': {}, 'required': []}
-        ),
-        Tool(
             name='import_step',
             description='Open a STEP / IGES / Parasolid file as a new (unsaved) part and report volume, size, face kinds and holes by diameter.',
             inputSchema={'type': 'object', 'properties': {'filepath': {'type': 'string'}}, 'required': ['filepath']}
@@ -1089,7 +1084,7 @@ async def list_tools() -> list[Tool]:
         ),
         Tool(
             name='verify_against_spec',
-            description='Check the active part against a part spec (default: the last plan_part spec). Reads the part with analyze_part, list_features, get_mass_properties and, when the spec needs them, recognize_holes and list_faces. Returns each requirement as met, missed or unverified with expected and observed values, a percent score, and what changed since the last verify of the same part. Read-only.',
+            description='Check the active part against a part spec (default: the last plan_part spec). Reads the part with analyze_part, list_features, get_mass_properties and, when the spec needs them, every hole (analyze_part each_hole) and list_faces. Returns each requirement as met, missed or unverified with expected and observed values, a percent score, and what changed since the last verify of the same part. Read-only.',
             inputSchema={'type': 'object', 'properties': {'spec': {'description': 'A part-spec@1 object, its JSON text, or a path to a .json file (docs/SPEC_SCHEMA.md)'}, 'spec_path': {'type': 'string'}}, 'required': []}
         ),
         Tool(
@@ -1372,7 +1367,7 @@ async def _call_tool_inner(name: str, arguments: dict) -> list[TextContent]:
         elif name in ['add_detail_view', 'add_auxiliary_view', 'add_broken_out_section', 'activate_sheet', 'set_custom_properties', 'get_custom_properties', 'add_hole_table', 'add_revision_table', 'add_center_marks', 'add_weld_symbol', 'export_pack']:
             result = getattr(sw_automation, name)(**(arguments or {}))
 
-        elif name in ['list_faces', 'find_face', 'list_edges', 'select_by_id', 'recognize_holes', 'import_step']:
+        elif name in ['list_faces', 'find_face', 'list_edges', 'select_by_id', 'import_step']:
             result = getattr(sw_automation, name)(**(arguments or {}))
 
         elif name in ['self_test', 'compare_to_mesh']:

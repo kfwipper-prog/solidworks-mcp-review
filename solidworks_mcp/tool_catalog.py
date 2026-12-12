@@ -58,7 +58,7 @@ GROUPS: Dict[str, List[str]] = {
         "get_selection", "clear_selection",
     ],
     "Model Info": [
-        "get_mass_properties", "list_features", "recognize_holes",
+        "get_mass_properties", "list_features",
         "analyze_part", "capture_view", "snapshot_model", "compare_to_snapshot",
     ],
     "Parameters": [

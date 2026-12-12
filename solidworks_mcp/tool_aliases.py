@@ -59,6 +59,7 @@ ALIASES: Dict[str, Alias] = {
     "add_hole": Alias("add_custom_hole"),                       # vs hole_wizard's standard holes
     # merges (issue #8)
     "describe_features": Alias("list_features", fixed={"detail": "full"}),
+    "recognize_holes": Alias("analyze_part", fixed={"each_hole": True}),
     "check_printability": Alias(
         "dfm_check", fixed={"process": "fdm"}, adapt=_printability_args,
         old_props={"up": {"type": "string", "default": "+z",
