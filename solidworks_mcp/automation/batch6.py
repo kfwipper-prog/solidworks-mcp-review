@@ -2,7 +2,7 @@
 Batch 6 tools (SolidWorks 2026)
 -------------------------------
 Reference geometry: create_ref_point, create_coordinate_system, create_helix.
-Sketch editing: sketch_point, mirror_sketch, sketch_linear_pattern, toggle_construction, trim_sketch,
+Sketch editing: sketch_point, mirror_sketch, linear_pattern_sketch (old name sketch_linear_pattern), toggle_construction, trim_sketch,
 convert_face_edges.
 Bodies: delete_body, move_copy_body.
 Feature tree: create_feature_folder, set_rollback.
@@ -234,7 +234,7 @@ class Batch6Operations:
         except Exception as e:
             return self._result(False, f"Error: {e}", SwErrors.swSketchError)
 
-    def sketch_linear_pattern(self, entities: List[List[float]], count_x: int, spacing_x: float,
+    def linear_pattern_sketch(self, entities: List[List[float]], count_x: int, spacing_x: float,
                               count_y: int = 1, spacing_y: float = 0, unit: str = None) -> Dict:
         """Linear pattern of sketch entities (each picked by a point on it) along sketch X and Y."""
         try:
@@ -259,6 +259,8 @@ class Batch6Operations:
                                 SwErrors.swSuccess if ok else SwErrors.swSketchError, {"added": added})
         except Exception as e:
             return self._result(False, f"Error: {e}", SwErrors.swSketchError)
+
+    sketch_linear_pattern = linear_pattern_sketch   # old tool name, still accepted (tool_aliases.py); tests/live call it
 
     def toggle_construction(self, x: float, y: float, construction: bool = True, unit: str = None) -> Dict:
         """Make the sketch segment at (x, y) construction geometry (or normal again)."""

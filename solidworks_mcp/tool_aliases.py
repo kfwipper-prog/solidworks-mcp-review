@@ -57,6 +57,11 @@ ALIASES: Dict[str, Alias] = {
     "fillet_internal_edges": Alias("fillet_edges_by_type"),     # `which` takes concave, convex or all
     "show_exploded": Alias("set_assembly_exploded"),            # vs the drawing-level set_view_exploded
     "add_hole": Alias("add_custom_hole"),                       # vs hole_wizard's standard holes
+    # patterns: <kind>_pattern_<what>, like mirror_features / mirror_sketch / mirror_components
+    "linear_pattern": Alias("linear_pattern_features"),
+    "circular_pattern": Alias("circular_pattern_features"),
+    "sketch_linear_pattern": Alias("linear_pattern_sketch"),
+    "pattern_components": Alias("linear_pattern_components"),
     # merges (issue #8)
     "describe_features": Alias("list_features", fixed={"detail": "full"}),
     "recognize_holes": Alias("analyze_part", fixed={"each_hole": True}),

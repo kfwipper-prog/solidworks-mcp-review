@@ -2,7 +2,7 @@
 Batch 8 tools (SolidWorks 2026)
 -------------------------------
 Features: full_round_fillet.
-Assemblies: pattern_components (linear), circular_pattern_components, mirror_components,
+Assemblies: linear_pattern_components (old name pattern_components), circular_pattern_components, mirror_components,
 explode_assembly, set_assembly_exploded (old name show_exploded).
 
 Signatures and enum values were checked against the SolidWorks 2026 interop assemblies.
@@ -129,9 +129,9 @@ class Batch8Operations:
     def _b8_new_comps(self, doc, before):
         return [c.Name2 for c in (doc.GetComponents(True) or []) if c.Name2 not in before]
 
-    def pattern_components(self, components, count: int, spacing: float, direction: str = "x",
-                           reverse: bool = False, count2: int = 1, spacing2: float = 0,
-                           direction2: str = "y", reverse2: bool = False, unit: str = None) -> Dict:
+    def linear_pattern_components(self, components, count: int, spacing: float, direction: str = "x",
+                                  reverse: bool = False, count2: int = 1, spacing2: float = 0,
+                                  direction2: str = "y", reverse2: bool = False, unit: str = None) -> Dict:
         """Linear pattern of components (instances, no new files). direction / direction2: x, y, z
         (an assembly axis is made from the default planes) or the name of an axis feature."""
         try:
@@ -180,6 +180,8 @@ class Batch8Operations:
         except Exception as e:
             logger.error(f"component pattern error: {e}\n{traceback.format_exc()}")
             return self._result(False, f"Error: {e}", SwErrors.swFeatureError)
+
+    pattern_components = linear_pattern_components   # old tool name, still accepted (tool_aliases.py); tests/live call it
 
     def circular_pattern_components(self, components, count: int, axis: str = "z",
                                     total_angle: float = 360, reverse: bool = False) -> Dict:

@@ -369,7 +369,7 @@ async def list_tools() -> list[Tool]:
         ),
         Tool(
             name="create_axis",
-            description="Create a reference axis where two planes intersect (for circular_pattern). Top+Right gives the Z axis (normal to Front), Front+Right gives Y, Front+Top gives X.",
+            description="Create a reference axis where two planes intersect (for circular_pattern_features or circular_pattern_components). Top+Right gives the Z axis (normal to Front), Front+Right gives Y, Front+Top gives X.",
             inputSchema={'type': 'object', 'properties': {'plane1': {'type': 'string', 'description': 'First plane', 'default': 'Top'}, 'plane2': {'type': 'string', 'description': 'Second plane', 'default': 'Right'}}, 'required': []}
         ),
         Tool(
@@ -383,12 +383,12 @@ async def list_tools() -> list[Tool]:
             inputSchema={'type': 'object', 'properties': {'thickness': {'type': 'number', 'default': 2}, 'outward': {'type': 'boolean', 'default': False}, 'unit': {'type': 'string', 'description': 'Unit (mm, inch, m)'}}, 'required': []}
         ),
         Tool(
-            name="linear_pattern",
+            name="linear_pattern_features",
             description="Linear pattern of feature(s). Direction is a model edge picked by a point on it (edge_x/y/z). Optional second direction with count2/spacing2/edge2_*.",
             inputSchema={'type': 'object', 'properties': {'features': {'type': 'string', 'description': 'Feature name, or several separated by commas (see list_features)'}, 'count': {'type': 'integer', 'description': 'Total instances incl. original'}, 'spacing': {'type': 'number', 'description': 'Distance between instances'}, 'edge_x': {'type': 'number'}, 'edge_y': {'type': 'number'}, 'edge_z': {'type': 'number'}, 'reverse': {'type': 'boolean', 'default': False}, 'count2': {'type': 'integer', 'default': 1}, 'spacing2': {'type': 'number', 'default': 0}, 'edge2_x': {'type': 'number'}, 'edge2_y': {'type': 'number'}, 'edge2_z': {'type': 'number'}, 'reverse2': {'type': 'boolean', 'default': False}, 'unit': {'type': 'string', 'description': 'Unit (mm, inch, m)'}}, 'required': ['features', 'count', 'spacing', 'edge_x', 'edge_y', 'edge_z']}
         ),
         Tool(
-            name="circular_pattern",
+            name="circular_pattern_features",
             description="Circular pattern of feature(s) around a reference axis (make one with create_axis).",
             inputSchema={'type': 'object', 'properties': {'features': {'type': 'string', 'description': 'Feature name, or several separated by commas (see list_features)'}, 'count': {'type': 'integer', 'description': 'Total instances incl. original'}, 'axis': {'type': 'string', 'description': 'Axis name, e.g. Axis1'}, 'total_angle': {'type': 'number', 'default': 360, 'description': 'Degrees; 360 = equal spacing all round'}, 'reverse': {'type': 'boolean', 'default': False}}, 'required': ['features', 'count', 'axis']}
         ),
@@ -898,7 +898,7 @@ async def list_tools() -> list[Tool]:
             inputSchema={'type': 'object', 'properties': {'entities': {'type': 'array', 'items': {'type': 'array', 'items': {'type': 'number'}}, 'description': 'Points [x, y] on each sketch entity'}, 'line': {'type': 'array', 'items': {'type': 'number'}}, 'unit': {'type': 'string', 'description': 'mm or inch (default: the server unit)'}}, 'required': ['entities', 'line']}
         ),
         Tool(
-            name='sketch_linear_pattern',
+            name='linear_pattern_sketch',
             description='Linear pattern of sketch entities (picked by a point on each) along sketch X and Y.',
             inputSchema={'type': 'object', 'properties': {'entities': {'type': 'array', 'items': {'type': 'array', 'items': {'type': 'number'}}, 'description': 'Points [x, y] on each sketch entity'}, 'count_x': {'type': 'integer'}, 'spacing_x': {'type': 'number'}, 'count_y': {'type': 'integer'}, 'spacing_y': {'type': 'number'}, 'unit': {'type': 'string', 'description': 'mm or inch (default: the server unit)'}}, 'required': ['entities', 'count_x', 'spacing_x']}
         ),
@@ -998,7 +998,7 @@ async def list_tools() -> list[Tool]:
             inputSchema={'type': 'object', 'properties': {'side1': {'type': 'array', 'items': {'type': 'number'}}, 'center': {'type': 'array', 'items': {'type': 'number'}}, 'side2': {'type': 'array', 'items': {'type': 'number'}}, 'unit': {'type': 'string', 'description': 'mm or inch (default: the server unit)'}}, 'required': ['side1', 'center', 'side2']}
         ),
         Tool(
-            name='pattern_components',
+            name='linear_pattern_components',
             description='Linear pattern of assembly components (instances of the same files): count and spacing along a direction, optional second direction.',
             inputSchema={'type': 'object', 'properties': {'components': {'type': 'array', 'items': {'type': 'string'}, 'description': 'Component names (list_components)'}, 'count': {'type': 'number'}, 'spacing': {'type': 'number'}, 'direction': {'type': 'string', 'description': 'x, y or z (an assembly axis is made from the default planes) or an axis feature name'}, 'reverse': {'type': 'boolean'}, 'count2': {'type': 'number'}, 'spacing2': {'type': 'number'}, 'direction2': {'type': 'string', 'description': 'x, y or z (an assembly axis is made from the default planes) or an axis feature name'}, 'reverse2': {'type': 'boolean'}, 'unit': {'type': 'string', 'description': 'mm or inch (default: the server unit)'}}, 'required': ['components', 'count', 'spacing']}
         ),
@@ -1312,7 +1312,7 @@ async def _call_tool_inner(name: str, arguments: dict) -> list[TextContent]:
                 arguments.get("unit")
             )
 
-        elif name in ["draw_centerline", "get_mass_properties", "set_material", "export_file", "clear_selection", "create_ref_plane", "create_axis", "revolve_sketch", "shell", "linear_pattern", "circular_pattern", "mirror_features", "add_custom_hole", "delete_feature", "list_components", "add_mate", "create_drawing"]:
+        elif name in ["draw_centerline", "get_mass_properties", "set_material", "export_file", "clear_selection", "create_ref_plane", "create_axis", "revolve_sketch", "shell", "linear_pattern_features", "circular_pattern_features", "mirror_features", "add_custom_hole", "delete_feature", "list_components", "add_mate", "create_drawing"]:
             result = getattr(sw_automation, name)(**(arguments or {}))
 
         elif name in ['analyze_part', 'create_detailed_drawing', 'list_drawing_items', 'add_drawing_dimension', 'edit_drawing_dimension', 'add_drawing_note', 'move_drawing_item', 'delete_drawing_item', 'add_centerline_circle', 'add_section_view', 'set_title_block', 'add_revision']:
@@ -1357,13 +1357,13 @@ async def _call_tool_inner(name: str, arguments: dict) -> list[TextContent]:
         elif name in ['set_view_scale', 'add_ordinate_dimensions', 'list_tables', 'set_table_cell', 'reorder_feature', 'list_mates', 'move_component', 'draw_ellipse', 'cut_offset_pocket', 'set_appearance']:
             result = getattr(sw_automation, name)(**(arguments or {}))
 
-        elif name in ['create_ref_point', 'create_coordinate_system', 'create_helix', 'sketch_point', 'mirror_sketch', 'sketch_linear_pattern', 'toggle_construction', 'trim_sketch', 'convert_face_edges', 'delete_body', 'move_copy_body', 'create_feature_folder', 'set_rollback', 'set_view_display_mode', 'list_sheets', 'rename_sheet', 'delete_view']:
+        elif name in ['create_ref_point', 'create_coordinate_system', 'create_helix', 'sketch_point', 'mirror_sketch', 'linear_pattern_sketch', 'toggle_construction', 'trim_sketch', 'convert_face_edges', 'delete_body', 'move_copy_body', 'create_feature_folder', 'set_rollback', 'set_view_display_mode', 'list_sheets', 'rename_sheet', 'delete_view']:
             result = getattr(sw_automation, name)(**(arguments or {}))
 
         elif name in ['add_sketch_dimension', 'add_sketch_relation', 'delete_face', 'add_projected_view', 'edit_drawing_note', 'delete_configuration', 'pack_and_go']:
             result = getattr(sw_automation, name)(**(arguments or {}))
 
-        elif name in ['full_round_fillet', 'pattern_components', 'circular_pattern_components', 'mirror_components', 'explode_assembly', 'set_assembly_exploded']:
+        elif name in ['full_round_fillet', 'linear_pattern_components', 'circular_pattern_components', 'mirror_components', 'explode_assembly', 'set_assembly_exploded']:
             result = getattr(sw_automation, name)(**(arguments or {}))
 
         elif name in ['crop_view', 'list_layers', 'create_layer', 'set_layer', 'set_view_exploded']:
