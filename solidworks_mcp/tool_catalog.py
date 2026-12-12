@@ -84,7 +84,7 @@ GROUPS: Dict[str, List[str]] = {
         "add_gtol", "add_datum_tag", "add_surface_finish", "add_weld_symbol",
     ],
     "Check": [
-        "check_drawing", "fix_drawing", "dfm_check", "compare_to_mesh",
+        "check_drawing", "fix_drawing", "plan_annotation_layout", "dfm_check", "compare_to_mesh",
         "check_fully_defined", "check_interference", "check_clearance", "measure_distance",
         "plan_part", "verify_against_spec", "check_flat_dxf",
     ],
