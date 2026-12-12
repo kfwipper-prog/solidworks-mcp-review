@@ -39,6 +39,78 @@ _ORD_REACH = bool(os.environ.get("SWMCP_ORD_REACH"))   # experiment: reserve ord
 _SCALES = [10, 5, 4, 3, 2, 1.5, 1, 0.75, 0.5, 1 / 3, 0.25, 0.2, 0.125, 0.1, 0.0625, 0.05, 0.04, 0.025, 0.02, 0.01]
 
 
+_DATUM_SIDES = {"+x", "-x", "+y", "-y", "+z", "-z"}
+
+
+def _parse_datums(val):
+    """The drawing tool's datum choice -> (overrides for dimplan.plan_dimensions or None, error or None).
+
+    Accepts a dict {"A": "-z", "B": "+x", "C": "-y"} (a side of the part's bounding box in model
+    axes), {"B": {"axis": "x", "level_mm": 12}} (a face at a model level), the same as a JSON
+    string, or "A=-z, B=+x". Empty -> (None, None): the planner picks the datums itself."""
+    import json
+    import re as _re
+    if val is None or val == "" or val == {}:
+        return None, None
+    if isinstance(val, str):
+        t = val.strip()
+        if t.startswith("{"):
+            try:
+                val = json.loads(t)
+            except ValueError as ex:
+                return None, f"datums is not valid JSON ({ex})"
+        else:
+            val = {}
+            for part in filter(None, (x.strip() for x in _re.split(r"[,;]", t))):
+                m = _re.fullmatch(r"([ABCabc])\s*[=:]\s*(\S+)", part)
+                if not m:
+                    return None, f"datums: can't read {part!r}; use e.g. 'A=-z, B=+x' or {{\"B\": \"+x\"}}"
+                val[m.group(1).upper()] = m.group(2)
+    if not isinstance(val, dict):
+        return None, "datums must be an object like {\"A\": \"-z\", \"B\": \"+x\"}"
+    out = {}
+    for k, v in val.items():
+        key = str(k).strip().upper()
+        if key not in ("A", "B", "C"):
+            return None, f"datums: unknown datum {k!r} (use A, B or C)"
+        if isinstance(v, str):
+            side = v.strip().lower()
+            if side not in _DATUM_SIDES:
+                return None, f"datums: {key}={v!r}; use one of +x, -x, +y, -y, +z, -z"
+            out[key] = side
+        elif isinstance(v, dict):
+            ax = str(v.get("axis", "")).lower()
+            lv = v.get("level_mm")
+            if ax not in ("x", "y", "z") or not isinstance(lv, (int, float)) or isinstance(lv, bool):
+                return None, f"datums: {key} needs {{\"axis\": \"x|y|z\", \"level_mm\": number}}"
+            d = {"axis": ax, "level_mm": float(lv)}
+            if "sign" in v:
+                if v["sign"] not in (1, -1):
+                    return None, f"datums: {key} sign must be 1 or -1"
+                d["sign"] = int(v["sign"])
+            out[key] = d
+        else:
+            return None, f"datums: {key} must be a side like '-x' or a level"
+    axes = [(o if isinstance(o, str) else o["axis"])[-1] for o in out.values()]
+    if len(set(axes)) != len(axes):
+        return None, "datums: A, B and C must lie on different axes"
+    return out, None
+
+
+def _plan_summary(dim_plan):
+    """What the planner decided about datums, and the questions it could not settle on its own
+    (e.g. two equally good mounting faces), for the drawing tool's result."""
+    if not dim_plan:
+        return {"datums": {}, "datum_questions": []}
+    dat = {}
+    for k, d in (dim_plan.get("datums") or {}).items():
+        if isinstance(d, dict):
+            dat[k] = {x: d[x] for x in ("side", "axis", "level_mm", "center_mm", "source", "kind") if x in d}
+    qs = [{"id": q.get("id"), "question": q.get("question"), "options": list(q.get("options") or []),
+           "chosen": q.get("chosen")} for q in dim_plan.get("questions") or []]
+    return {"datums": dat, "datum_questions": qs}
+
+
 def _norm(v):
     n = math.sqrt(sum(c * c for c in v)) or 1.0
     return tuple(c / n for c in v)
@@ -1269,7 +1341,7 @@ class PartDrawingOperations:
                     "dimensions": data["dimensions"], "callouts": data["callouts"], "check": data.get("check")}
 
         sheets = [sheet_summary(d1, main_o)]
-        pass_kw = {k: kw[k] for k in ("check", "dimension_style", "stock_size") if k in kw}
+        pass_kw = {k: kw[k] for k in ("check", "dimension_style", "stock_size", "datums") if k in kw}
         callouts = set(d1.get("callout_texts", []))
         for o in orients:
             ri = self._create_detailed_drawing(model_path, template=tmpl, include_side_view="false",
@@ -1319,7 +1391,7 @@ class PartDrawingOperations:
                                 sponsor: str = None, project: str = None, part_number: str = None,
                                 revision: str = None, revision_description: str = None,
                                 tolerance_x: str = None, template: str = None, check: bool = True,
-                                standard_note: bool = True, dimension_style: str = "plan",
+                                standard_note: bool = True, dimension_style: str = "plan", datums=None,
                                 _into=None, _main_orient=None, _placed=None, _skip_texts=None, _created=None) -> Dict:
         """Create a dimensioned part drawing: views and scale chosen automatically; ordinate
         dimensions from the lower-left datum for every hole, slot, pocket wall and step;
@@ -1329,7 +1401,13 @@ class PartDrawingOperations:
         note 1), title block, revision. dimension_style: baseline (default: linear dimensions with
         arrows from a datum edge, stacked in rows), chain (level to level plus an overall reference
         dimension) or ordinate (compact ordinate rows). check (default on): run fix_drawing at the end (centre
-        marks, overlapping or misplaced text) and report the drawing's rule-check score."""
+        marks, overlapping or misplaced text) and report the drawing's rule-check score.
+        datums (plan style): which faces are datums A, B, C, e.g. {"A": "-z", "B": "+x"} (B on the
+        part's +x side: the right-hand stop) or {"B": {"axis": "x", "level_mm": 12}}; see _parse_datums.
+        The planner's open datum questions come back in data.datum_questions."""
+        datums, derr = _parse_datums(datums)
+        if derr:
+            return self._result(False, derr, SwErrors.swInvalidInput)
         try:
             if not self.is_connected:
                 r = self.connect()
@@ -1680,12 +1758,13 @@ class PartDrawingOperations:
                                       "size": {"xyz"[j]: (b[j + 3] - b[j]) * 1000 for j in others},
                                       "depth": pk["depth"] * 1000})
                     dim_plan = dimplan.plan_dimensions(dim_obs, features=feats or None, style="house",
-                                                       stock=stock_size or None,
+                                                       stock=stock_size or None, datums=datums,
                                                        unit="inch" if unit == "inch" else "mm")
                     warnings += [f"plan: {w}" for w in dim_plan.get("warnings", [])][:6]
                     hole_tables = self._pd_table_rows_out(dim_plan, rows)
                 except Exception as ex:
-                    warnings.append(f"dimension planner failed ({ex}); using baseline rows")
+                    warnings.append(f"dimension planner failed ({ex}); using baseline rows"
+                                    + ("; the datum choice was not applied" if datums else ""))
                     dim_plan = None
                 if dim_plan is None:
                     dimension_style = "baseline"
@@ -2292,6 +2371,10 @@ class PartDrawingOperations:
                 "callout_texts": sorted(placed_chamfers),
                 "side_orients": [self._pd_orient_name(v) for v in side_views.values()],
             }
+            summary.update(_plan_summary(dim_plan))
+            if datums and dim_plan is None and not any("datum choice was not applied" in w for w in warnings):
+                warnings.append("datums apply to the planned dimensions (dimension_style plan) only; "
+                                "the datum choice was not applied")
             if opened_here:
                 # we opened the part only to draw it: close its window (the drawing keeps it loaded)
                 try:
@@ -2314,6 +2397,9 @@ class PartDrawingOperations:
                 + (f" + {', '.join(summary['side_views'])} view(s)" if side_views else "")
                 + f" at {sc_txt}, {len(made['dimensions'])} dimensions, {len(made['notes'])} callouts/notes"
                 + (f". Warnings: {'; '.join(warnings)}" if warnings else "")
+                + "".join(f". Datum question: {q['question']} Options: {', '.join(q['options'])} "
+                          f"(used: {q['options'][q['chosen'] or 0] if q['options'] else '?'}); "
+                          f"redraw with datums to choose" for q in summary["datum_questions"])
                 + ". Export a PDF with export_file and check it.",
                 SwErrors.swSuccess, summary)
         except Exception as e:
