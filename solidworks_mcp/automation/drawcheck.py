@@ -20,6 +20,7 @@ from typing import Dict, List
 
 from ..constants import SwErrors
 from .fastcom import fast_call
+from ..com_helpers import com_val as _v
 
 logger = logging.getLogger(__name__)
 
@@ -233,11 +234,6 @@ def _split(issues):
 
 def _ratio(sc):
     return f"{sc:g}:1" if sc >= 1 else f"1:{1 / sc:g}"
-
-
-def _v(obj, name, *args):
-    val = getattr(obj, name)
-    return val(*args) if callable(val) and not hasattr(val, "_oleobj_") else val
 
 
 def _plain(txt):

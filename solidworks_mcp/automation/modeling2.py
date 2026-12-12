@@ -27,19 +27,11 @@ import win32com.client
 import pythoncom
 
 from ..constants import SwErrors
+from ..com_helpers import nothing as _nothing, com_val as _v
 
 logger = logging.getLogger(__name__)
 
 _COMBINE = {"add": 15903, "subtract": 15902, "common": 15901}
-
-
-def _nothing():
-    return win32com.client.VARIANT(pythoncom.VT_DISPATCH, None)
-
-
-def _v(obj, name, *args):
-    val = getattr(obj, name)
-    return val(*args) if callable(val) and not hasattr(val, "_oleobj_") else val
 
 
 class ModelingOperations2:

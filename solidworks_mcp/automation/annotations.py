@@ -19,10 +19,9 @@ import logging
 import traceback
 from typing import Dict, List, Optional
 
-import win32com.client
-import pythoncom
 
 from ..constants import SwErrors
+from ..com_helpers import nothing as _nothing, com_val as _v
 
 logger = logging.getLogger(__name__)
 
@@ -33,15 +32,6 @@ _MOD = {"none": "", "mmc": "<MOD-MMC>", "lmc": "<MOD-LMC>"}
 _SF_TYPE = {"basic": 0, "machining_required": 1, "machining_prohibited": 2}
 _SF_LAY = {"none": 0, "circular": 1, "cross": 2, "multi_directional": 3, "parallel": 4,
            "perpendicular": 5, "radial": 6, "particulate": 7}
-
-
-def _nothing():
-    return win32com.client.VARIANT(pythoncom.VT_DISPATCH, None)
-
-
-def _v(obj, name, *args):
-    val = getattr(obj, name)
-    return val(*args) if callable(val) and not hasattr(val, "_oleobj_") else val
 
 
 class DrawingAnnotationOperations:

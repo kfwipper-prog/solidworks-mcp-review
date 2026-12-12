@@ -19,20 +19,13 @@ import win32com.client
 import pythoncom
 
 from ..constants import SwErrors
+from ..com_helpers import nothing as _nothing, byref_int as _byref_int
 
 logger = logging.getLogger(__name__)
 
 # swDimensionType_e (IDisplayDimension.Type2)
 _ANGULAR = {3}
 _SCALAR = {13}
-
-
-def _nothing():
-    return win32com.client.VARIANT(pythoncom.VT_DISPATCH, None)
-
-
-def _byref_int():
-    return win32com.client.VARIANT(pythoncom.VT_BYREF | pythoncom.VT_I4, 0)
 
 
 def _strip_ext(t: str) -> str:

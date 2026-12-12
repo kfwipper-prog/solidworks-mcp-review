@@ -30,25 +30,13 @@ import win32com.client
 import pythoncom
 
 from ..constants import SwErrors
+from ..com_helpers import nothing as _nothing, byref_int as _byref_int, com_val as _v
 
 logger = logging.getLogger(__name__)
 
 _WELD = {"fillet": "FILL", "plug": "PLUG", "spot": "SPOT", "seam": "SEAM", "backing": "BACK", "butt": "BUTT",
          "square_groove": "BUSQ", "v_groove": "BUSV", "bevel_groove": "BUSB", "u_groove": "BUSU",
          "j_groove": "BUSJ"}
-
-
-def _nothing():
-    return win32com.client.VARIANT(pythoncom.VT_DISPATCH, None)
-
-
-def _v(obj, name, *args):
-    val = getattr(obj, name)
-    return val(*args) if callable(val) and not hasattr(val, "_oleobj_") else val
-
-
-def _byref_int():
-    return win32com.client.VARIANT(pythoncom.VT_BYREF | pythoncom.VT_I4, 0)
 
 
 class DrawingOperations2:

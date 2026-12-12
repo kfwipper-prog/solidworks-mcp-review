@@ -24,6 +24,7 @@ import win32com.client
 import pythoncom
 
 from ..constants import SwErrors
+from ..com_helpers import nothing as _nothing
 
 logger = logging.getLogger(__name__)
 
@@ -41,10 +42,6 @@ _FRIENDLY = {"Extrusion": "base extrude", "Cut": "cut extrude", "Fillet": "fille
 _SNAP_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
                          "captures", "snapshots")
 _BAD_NAME = re.compile(r"[@/\\\"<>|:*?]")
-
-
-def _nothing():
-    return win32com.client.VARIANT(pythoncom.VT_DISPATCH, None)
 
 
 def _cross(a, b):

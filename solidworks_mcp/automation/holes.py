@@ -23,6 +23,7 @@ import win32com.client
 import pythoncom
 
 from ..constants import SwErrors
+from ..com_helpers import nothing as _nothing
 
 logger = logging.getLogger(__name__)
 
@@ -35,10 +36,6 @@ _METRIC_COARSE = {"1.6": "0.35", "2": "0.4", "2.5": "0.45", "3": "0.5", "4": "0.
                   "8": "1.25", "10": "1.5", "12": "1.75", "14": "2.0", "16": "2.0", "20": "2.5", "24": "3.0",
                   "30": "3.5"}
 _ENUMS = None
-
-
-def _nothing():
-    return win32com.client.VARIANT(pythoncom.VT_DISPATCH, None)
 
 
 def _enums():

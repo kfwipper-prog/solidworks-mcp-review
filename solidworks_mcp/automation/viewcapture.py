@@ -12,10 +12,9 @@ import logging
 import traceback
 from typing import Dict, List, Optional
 
-import win32com.client
-import pythoncom
 
 from ..constants import SwErrors
+from ..com_helpers import nothing as _nothing, byref_int as _byref_int
 
 logger = logging.getLogger(__name__)
 
@@ -26,14 +25,6 @@ _VIEWS = {
     "trimetric": ("*Trimetric", 8), "dimetric": ("*Dimetric", 9),
 }
 DEFAULT_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "captures")
-
-
-def _nothing():
-    return win32com.client.VARIANT(pythoncom.VT_DISPATCH, None)
-
-
-def _byref_int():
-    return win32com.client.VARIANT(pythoncom.VT_BYREF | pythoncom.VT_I4, 0)
 
 
 class ViewCaptureOperations:
