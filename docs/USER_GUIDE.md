@@ -37,4 +37,4 @@ The report command consumes an existing run file. Inspect its coverage as well a
 
 ## Further reading
 
-[Installation and tools](../README.md) · [Spec schema](SPEC_SCHEMA.md) · [Dimension planner](DIMENSION_PLANNER.md) · [Drawing checks](DRAWING_RULES.md) · [Offline replay](REPLAY.md)
+[Installation and tools](../README.md) · [Spec schema](SPEC_SCHEMA.md) · [Dimension planner](DIMENSION_PLANNER.md) · [Drawing checks](DRAWING_RULES.md) · [Offline replay](REPLAY.md) · [Live checks to do](LIVE_CHECKS.md)
