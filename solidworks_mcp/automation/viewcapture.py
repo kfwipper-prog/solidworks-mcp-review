@@ -70,7 +70,7 @@ class ViewCaptureOperations:
 
     def capture_view(self, document: str = None, views: str = "isometric", zoom_to_fit: bool = True,
                      grid: bool = True, output_path: str = None, restore: bool = True,
-                     focus: str = None) -> Dict:
+                     focus: str = None, overwrite: bool = False) -> Dict:
         """Save image(s) of a part, assembly or drawing.
 
         document: title or path of an open document (default: active). A saved file that
@@ -81,6 +81,7 @@ class ViewCaptureOperations:
         restore: put the document's view and the previously active window back afterwards.
         focus: in an assembly, a component name (e.g. 'Drill Plate-1', or part of a name) to
                zoom in on, with a little surrounding context.
+        overwrite: replace image files that already exist (otherwise nothing is captured).
         """
         opened_here = False
         prev_active = None
@@ -169,7 +170,17 @@ class ViewCaptureOperations:
                                         SwErrors.swInvalidInput)
                 focus_comp = hits[0]
                 stem = stem + "_" + focus_comp.Name2.split("/")[-1].replace(" ", "_")
-            probe = os.path.join(folder, f"_{stem}_probe.png")
+            from ..docguard import existing_targets, unique_path
+            outs = [os.path.join(folder, f"{stem}_{v}.png" if len(req) > 1 else f"{stem}.png") for v in req]
+            if grid and len(req) > 1:
+                outs.append(os.path.join(folder, f"{stem}_grid.png"))
+            clash = [] if overwrite else existing_targets(outs)
+            if clash:
+                return self._result(False, f"{', '.join(clash)} already exist(s); nothing was captured. Pick "
+                                    "another output_path, or pass overwrite=true only if the user said these "
+                                    "images may be replaced.", SwErrors.swFileSaveError, {"existing": clash})
+            # the probe is this server's own scratch image: a free name, rewritten while framing, removed after
+            probe = unique_path(os.path.join(folder, f"_{stem}_probe.png"))
             files = []
             try:
                 for v in req:
@@ -199,7 +210,7 @@ class ViewCaptureOperations:
                     except Exception:
                         pass
                     path = os.path.join(folder, f"{stem}_{v}.png" if len(req) > 1 else f"{stem}.png")
-                    ok, code, refusal = self._save_as(doc, path, copy=True)   # silent | copy
+                    ok, code, refusal = self._save_as(doc, path, copy=True, overwrite=overwrite)
                     if refusal is not None:
                         return refusal
                     if not ok or not os.path.exists(path):
@@ -251,7 +262,7 @@ class ViewCaptureOperations:
     # ------------------------------------------------------------------
 
     def _content_box(self, doc, probe):
-        self._save_as(doc, probe, copy=True)
+        self._save_as(doc, probe, copy=True, overwrite=True)      # our own probe file
         from PIL import Image
         im = Image.open(probe).convert("RGB")
         W, H = im.size

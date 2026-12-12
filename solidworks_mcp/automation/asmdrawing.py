@@ -243,7 +243,10 @@ class AssemblyDrawingOperations:
             pdf_path = None
             if pdf:
                 pdf_path = os.path.splitext(out)[0] + ".pdf"
-                pdf_ok, _c, _r = self._save_as(drw, pdf_path, copy=True)
+                pdf_over = bool(overwrite and save_path)
+                if not pdf_over:
+                    pdf_path = unique_path(pdf_path)    # never replace a PDF that is already there
+                pdf_ok, _c, _r = self._save_as(drw, pdf_path, copy=True, overwrite=pdf_over)
                 if not pdf_ok or not os.path.exists(pdf_path):
                     pdf_path = None
             msg = (f"Assembly drawing of {os.path.basename(path)}: iso view at 1:{1 / s:g}" if s < 1 else

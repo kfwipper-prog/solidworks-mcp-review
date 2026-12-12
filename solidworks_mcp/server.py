@@ -362,8 +362,8 @@ async def list_tools() -> list[Tool]:
         ),
         Tool(
             name="export_file",
-            description="Export a copy of the active document. Format from extension: .STEP/.STP, .IGS, .STL, .3MF, .X_T for parts/assemblies; .PDF, .DXF, .DWG for drawings.",
-            inputSchema={'type': 'object', 'properties': {'filepath': {'type': 'string', 'description': 'Full output path including extension'}, 'overwrite': {'type': 'boolean', 'default': False, 'description': 'Allow replacing an existing .SLDPRT/.SLDASM/.SLDDRW (only if the user said so)'}}, 'required': ['filepath']}
+            description="Export a copy of the active document. Format from extension: .STEP/.STP, .IGS, .STL, .3MF, .X_T for parts/assemblies; .PDF, .DXF, .DWG for drawings. An existing file is never replaced unless overwrite=true.",
+            inputSchema={'type': 'object', 'properties': {'filepath': {'type': 'string', 'description': 'Full output path including extension'}, 'overwrite': {'type': 'boolean', 'default': False, 'description': 'Allow replacing an existing file at filepath, export or SolidWorks file (only if the user said so)'}}, 'required': ['filepath']}
         ),
         Tool(
             name="select_face",
@@ -498,7 +498,7 @@ async def list_tools() -> list[Tool]:
         Tool(
             name="capture_view",
             description="Save PNG image(s) of a part, assembly or drawing so Claude can look at the model: standard orientations, optionally zoomed on one assembly component, tiled into a labeled grid. The user's view angle, zoom, pan and active window are restored afterwards; nothing in the document is changed. To view the result, stage the returned PNG (grid if present) and read it.",
-            inputSchema={'type': 'object', 'properties': {'document': {'type': 'string', 'description': "Title or path of the document (default: active). A saved file that isn't open is opened and closed again."}, 'views': {'type': 'string', 'default': 'isometric', 'description': "Comma list: front, back, left, right, top, bottom, isometric, trimetric, dimetric, current; or 'standard' (front, top, right, isometric). Ignored for drawings."}, 'focus': {'type': 'string', 'description': "Assembly only: component to zoom in on, e.g. 'Drill Plate-1' or 'Drill Plate'."}, 'zoom_to_fit': {'type': 'boolean', 'default': True, 'description': 'Frame the visible model (measured, ignores hidden far-away geometry).'}, 'grid': {'type': 'boolean', 'default': True, 'description': 'With several views, also tile them into one labeled image.'}, 'output_path': {'type': 'string', 'description': 'Optional .png path; default is the captures folder in the solidworks-mcp repo.'}, 'restore': {'type': 'boolean', 'default': True, 'description': "Put the user's view and active window back afterwards."}}, 'required': []}
+            inputSchema={'type': 'object', 'properties': {'document': {'type': 'string', 'description': "Title or path of the document (default: active). A saved file that isn't open is opened and closed again."}, 'views': {'type': 'string', 'default': 'isometric', 'description': "Comma list: front, back, left, right, top, bottom, isometric, trimetric, dimetric, current; or 'standard' (front, top, right, isometric). Ignored for drawings."}, 'focus': {'type': 'string', 'description': "Assembly only: component to zoom in on, e.g. 'Drill Plate-1' or 'Drill Plate'."}, 'zoom_to_fit': {'type': 'boolean', 'default': True, 'description': 'Frame the visible model (measured, ignores hidden far-away geometry).'}, 'grid': {'type': 'boolean', 'default': True, 'description': 'With several views, also tile them into one labeled image.'}, 'output_path': {'type': 'string', 'description': 'Optional .png path; default is the captures folder in the solidworks-mcp repo.'}, 'restore': {'type': 'boolean', 'default': True, 'description': "Put the user's view and active window back afterwards."}, 'overwrite': {'type': 'boolean', 'default': False, 'description': 'Allow replacing image files that already exist (only if the user said so)'}}, 'required': []}
         ),
         Tool(
             name='list_dimensions',
@@ -802,8 +802,8 @@ async def list_tools() -> list[Tool]:
         ),
         Tool(
             name='export_pack',
-            description='From the active drawing, export PDF + DXF of the drawing and STEP of its model into one folder (copies only). formats e.g. ["pdf", "dxf", "step"].',
-            inputSchema={'type': 'object', 'properties': {'folder': {'type': 'string'}, 'name': {'type': 'string'}, 'formats': {'type': 'array', 'items': {'type': 'string'}}}, 'required': ['folder']}
+            description='From the active drawing, export PDF + DXF of the drawing and STEP of its model into one folder (copies only). formats e.g. ["pdf", "dxf", "step"]. If any file already exists, nothing is exported unless overwrite=true.',
+            inputSchema={'type': 'object', 'properties': {'folder': {'type': 'string'}, 'name': {'type': 'string'}, 'formats': {'type': 'array', 'items': {'type': 'string'}}, 'overwrite': {'type': 'boolean', 'default': False, 'description': 'Allow replacing files that already exist in the folder (only if the user said so)'}}, 'required': ['folder']}
         ),
         Tool(
             name='list_faces',

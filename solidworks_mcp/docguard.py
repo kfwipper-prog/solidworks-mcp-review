@@ -163,13 +163,14 @@ class DocGuard:
 
 def write_target_problem(target: str, own_path: Optional[str] = None,
                          open_paths: Optional[Iterable[str]] = (), overwrite: bool = False) -> Optional[str]:
-    """Why writing a SolidWorks file to `target` is unsafe, or None when it is fine.
+    """Why writing a file to `target` (a SolidWorks file or an export) is unsafe, or None when it is fine.
 
     * open_paths=None means the open documents could not be listed: the destination cannot be
       verified, so nothing may be written.
     * Never write over a file that another open document is using.
-    * Never replace an existing native SolidWorks file (.sldprt/.sldasm/.slddrw) unless it is the
-      document's own file or overwrite=True was given.
+    * Never replace any existing file: a native SolidWorks file (.sldprt/.sldasm/.slddrw) or an
+      export (PDF, STEP, DXF, image, ...), unless it is the document's own file or overwrite=True was
+      given. An export someone already has may be the one they sent out or marked up.
     """
     if open_paths is None:
         return (f"could not list the open documents, so it is not possible to check that {target} is "
@@ -192,10 +193,16 @@ def write_target_problem(target: str, own_path: Optional[str] = None,
             return f"Could not verify whether {target} is already open: {ex}"
     if t == own:
         return None
-    if os.path.exists(target) and target.lower().endswith(NATIVE_EXTS) and not overwrite:
-        return (f"{target} already exists and would be replaced. Save under a new name, or pass "
+    if os.path.exists(target) and not overwrite:
+        verb = "Save" if target.lower().endswith(NATIVE_EXTS) else "Export"
+        return (f"{target} already exists and would be replaced. {verb} under a new name, or pass "
                 f"overwrite=true only if the user said this file may be replaced.")
     return None
+
+
+def existing_targets(paths: Iterable[str]) -> List[str]:
+    """The files among `paths` that already exist (checked before a multi-file export writes anything)."""
+    return [p for p in paths if p and os.path.exists(p)]
 
 
 def unique_path(path: str) -> str:
