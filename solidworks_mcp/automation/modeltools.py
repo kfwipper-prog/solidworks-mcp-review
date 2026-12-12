@@ -5,7 +5,7 @@ Model clean-up tools (SolidWorks 2026)
   variables and link the dimensions to them, checking that the geometry did not change.
 - describe_features / rename_features: understand the feature tree and give features real names.
 - bulk_edit_features: change one dimension on every feature of a type (all fillets -> 2 mm).
-- fillet_internal_edges: fillet all concave (or convex) edges of a part in one feature.
+- fillet_edges_by_type (old name fillet_internal_edges): fillet all concave (or convex) edges of a part in one feature.
 - snapshot_model / compare_to_snapshot: before/after review of any change (features, dimensions,
   equations, mass properties, pictures).
 Relies on InspectOperations (checks.py) helpers being in the same class.
@@ -573,8 +573,8 @@ class ModelToolsOperations:
             return "smooth"
         return "concave" if k > 0 else "convex"
 
-    def fillet_internal_edges(self, radius: float, which: str = "concave", feature: str = None,
-                              document: str = None, dry_run: bool = False) -> Dict:
+    def fillet_edges_by_type(self, radius: float, which: str = "concave", feature: str = None,
+                             document: str = None, dry_run: bool = False) -> Dict:
         """Fillet every concave (internal) edge — or convex (external), or both — of the active part.
 
         feature: only edges on faces created by this feature (e.g. 'Boss-Extrude2').
@@ -640,10 +640,12 @@ class ModelToolsOperations:
                                 SwErrors.swSuccess, {"edges": info, "fillet": r.get("message"),
                                                      "volume_mm3": {"before": vol0, "after": vol1}})
         except Exception as e:
-            logger.error(f"fillet_internal_edges error: {e}\n{traceback.format_exc()}")
+            logger.error(f"fillet_edges_by_type error: {e}\n{traceback.format_exc()}")
             return self._result(False, f"Error: {e}", SwErrors.swUnknownError)
 
     # ============================================================ snapshots
+
+    fillet_internal_edges = fillet_edges_by_type   # old tool name, still accepted (tool_aliases.py); tests/live call it
     def _state(self, doc):
         feats = []
         for f in self._user_features(doc):

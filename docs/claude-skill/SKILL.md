@@ -34,7 +34,7 @@ The `solidworks` MCP server drives SolidWorks on the user's Windows PC. It works
 - `snapshot_model` before a multi-step edit, then `compare_to_snapshot` and look at the BEFORE/AFTER image; report the diff.
 - Parametrize: `suggest_parameters` groups equal dimensions; decide with the user which are truly the same design intent, give meaningful names, then `create_parameters` (it verifies the geometry is unchanged).
 - Rename: `describe_features` (+ `capture_view`), then `rename_features` with names by purpose.
-- Bulk: `bulk_edit_features`; `fillet_internal_edges` (use `dry_run=true` first on unfamiliar parts).
+- Bulk: `bulk_edit_features`; `fillet_edges_by_type` (use `dry_run=true` first on unfamiliar parts).
 
 ## Checking assemblies (read-only)
 - `check_interference`: overlaps of purchased/modeled parts with their mounting part are often modeling shortcuts; say which look like real problems.
@@ -59,7 +59,7 @@ The `solidworks` MCP server drives SolidWorks on the user's Windows PC. It works
 - Report the cut list (`get_cut_list`) and capture a picture to check the joints.
 
 ## Features, measuring, export
-- `hole_wizard` is the default for any standard hole (tapped, clearance, counterbore, countersink, drill sizes); locations are exact [x, y, z] model coordinates in mm on one flat face. `add_hole` only for non-standard diameters.
+- `hole_wizard` is the default for any standard hole (tapped, clearance, counterbore, countersink, drill sizes); locations are exact [x, y, z] model coordinates in mm on one flat face. `add_custom_hole` only for non-standard diameters.
 - Verify geometry numerically with `get_mass_properties` against a hand calculation, and visually with `capture_view`, before reporting success.
 - `export_file`: STEP, STL, IGS, X_T, 3MF; PDF/DXF for drawings.
 - After exporting a sheet-metal flat pattern to DXF, run `check_flat_dxf` on the file with the expected blank size, hole positions and bend count: it catches an open outline, bend lines on the cut layer, a mirrored blank and inch/mm scale mix-ups before the file goes to a shop.
@@ -68,7 +68,7 @@ The `solidworks` MCP server drives SolidWorks on the user's Windows PC. It works
 - `insert_component` places the part's bounding-box centre at x,y,z; `add_mate` picks faces by points in each part's own coordinates.
 - `insert_fasteners(component=...)` fills Hole Wizard holes with sized socket head cap screws (+ washers/nuts), all mated.
 - `create_assembly_drawing` (assembly must be saved): BOM, balloons, title block, PDF. Look at the PDF.
-- Layout: `pattern_components` / `circular_pattern_components` (x, y, z or an axis name), `mirror_components` (copies of the same file, so exact only for symmetric parts), `explode_assembly` + `show_exploded`; `create_assembly_drawing(exploded=True)` or `set_view_exploded` draws it exploded.
+- Layout: `pattern_components` / `circular_pattern_components` (x, y, z or an axis name), `mirror_components` (copies of the same file, so exact only for symmetric parts), `explode_assembly` + `set_assembly_exploded`; `create_assembly_drawing(exploded=True)` or `set_view_exploded` draws it exploded.
 
 ## Part drawings
 1. Save the part, then `create_detailed_drawing` (notes separated by |, title-block fields). It recognises holes vs fillets/slots/pockets/chamfers/bolt circles and turned parts, picks the main and side views, scale and layout, and adds dimensions in `dimension_style` (default plan: the dimension planner with the house style picks datums and one size and location per feature, inch X.XX / X.XXX, dimensions on the side nearest each feature, shortest row nearest the part, hole callouts above on short leaders; baseline, chain and ordinate are the older fixed styles; turned parts use the profile layout) (long shafts are turned horizontal; D-flats are located from the centre in the end view), Hole Wizard callouts, grouped radius/slot callouts, pocket depths, chamfers, diameters and lengths on turned parts.

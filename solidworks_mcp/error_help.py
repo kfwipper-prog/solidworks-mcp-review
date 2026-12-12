@@ -271,7 +271,7 @@ RULES = [
     (r"did not accept size|hole failed|counterbore failed",
      Fix("Hole Wizard rejected the size or placement. Use a listed size format (M6, "
          "M8x1.25, 1/4-20, #10-32) and points on one flat face. For a non-standard diameter "
-         "use add_hole.")),
+         "use add_custom_hole.")),
     (r"rebuild error|rebuild failed",
      Fix("The model has rebuild errors. Review what changed and undo the last edit if it "
          "caused them.", "compare_to_snapshot")),

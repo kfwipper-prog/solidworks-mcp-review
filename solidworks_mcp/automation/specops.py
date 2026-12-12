@@ -19,12 +19,12 @@ logger = logging.getLogger(__name__)
 
 # feature type -> (build step, suggested tools)
 _BUILD = {
-    "hole": (3, ["hole_wizard", "add_hole"]),
+    "hole": (3, ["hole_wizard", "add_custom_hole"]),
     "thread": (3, ["hole_wizard"]),
     "slot": (2, ["create_sketch_on_face", "draw_slot", "cut_extrude"]),
     "pocket": (2, ["create_sketch_on_face", "draw_rectangle", "cut_extrude", "cut_offset_pocket"]),
     "step": (1, ["create_sketch", "revolve_sketch", "cut_extrude"]),
-    "fillet": (5, ["fillet_edges", "fillet_internal_edges"]),
+    "fillet": (5, ["fillet_edges", "fillet_edges_by_type"]),
     "chamfer": (5, ["chamfer_edges"]),
 }
 _STEP_NAMES = {0: "base body", 1: "bosses and steps", 2: "pockets and slots", 3: "holes",

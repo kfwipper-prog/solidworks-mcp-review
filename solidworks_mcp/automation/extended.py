@@ -495,10 +495,10 @@ class ExtendedOperations:
         except Exception as e:
             logger.debug(f"could not close the sketch: {e}")
 
-    def add_hole(self, face_x: float, face_y: float, face_z: float,
-                 center_x: float, center_y: float, diameter: float,
-                 depth: float = 10, through_all: bool = False,
-                 cbore_diameter: float = 0, cbore_depth: float = 0, unit: str = None) -> Dict:
+    def add_custom_hole(self, face_x: float, face_y: float, face_z: float,
+                        center_x: float, center_y: float, diameter: float,
+                        depth: float = 10, through_all: bool = False,
+                        cbore_diameter: float = 0, cbore_depth: float = 0, unit: str = None) -> Dict:
         """Plain or counterbored hole. face_x/y/z: any point on the face, NOT inside the hole or
         counterbore. center_x/y: hole center in that face's sketch coordinates."""
         try:
@@ -537,6 +537,8 @@ class ExtendedOperations:
         except Exception as e:
             logger.error(f"Hole error: {e}\n{traceback.format_exc()}")
             return self._result(False, f"Error: {e}", SwErrors.swFeatureError)
+
+    add_hole = add_custom_hole   # old tool name, still accepted (tool_aliases.py); tests/live call it
 
     # ------------------------------------------------------------------
     # Feature management

@@ -4,7 +4,7 @@ Batch 7 tools (SolidWorks 2026)
 Sketch: add_sketch_dimension, add_sketch_relation.
 Features: delete_face.
 Not included: domes (IModelDoc2.InsertDome makes no feature on SW 2026, on flat or round faces).
-Drawings: add_projected_view, edit_note.
+Drawings: add_projected_view, edit_drawing_note (old name edit_note).
 Documents: delete_configuration, pack_and_go.
 
 Signatures and enum values were checked against the SolidWorks 2026 interop assemblies.
@@ -212,7 +212,7 @@ class Batch7Operations:
             logger.error(f"projected view error: {e}\n{traceback.format_exc()}")
             return self._result(False, f"Error: {e}", SwErrors.swFeatureError)
 
-    def edit_note(self, name: str, text: str) -> Dict:
+    def edit_drawing_note(self, name: str, text: str) -> Dict:
         """Replace the text of a drawing note (name from list_drawing_items)."""
         try:
             drw, err = self._active_drawing()
@@ -229,6 +229,8 @@ class Batch7Operations:
                                 SwErrors.swSuccess if ok else SwErrors.swFeatureError, {"text": got})
         except Exception as e:
             return self._result(False, f"Error: {e}", SwErrors.swFeatureError)
+
+    edit_note = edit_drawing_note   # old tool name, still accepted (tool_aliases.py); tests/live call it
 
     # ------------------------------------------------------------------ documents
     def delete_configuration(self, name: str) -> Dict:

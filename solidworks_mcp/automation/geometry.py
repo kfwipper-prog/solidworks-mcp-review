@@ -4,7 +4,7 @@ Finding geometry (SolidWorks 2026)
 Pick faces and edges by what they are instead of by coordinates, and keep a handle on them.
 
 - list_faces / list_edges: every face (plane, cylinder, cone...) or edge of the active part with
-  area or length, normal or axis, diameter, a point ON it (feed it to select_face, add_hole,
+  area or length, normal or axis, diameter, a point ON it (feed it to select_face, add_custom_hole,
   create_sketch_on_face...) and a stable id.
 - find_face: "top", "+x", "largest", "largest_hole", "hole:8"... -> that face, selected.
 - select_by_id: re-select a face/edge by the id from list_faces / list_edges / find_face. Ids are
