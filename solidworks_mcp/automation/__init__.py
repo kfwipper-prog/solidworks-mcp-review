@@ -33,6 +33,7 @@ from .batch7 import Batch7Operations
 from .batch8 import Batch8Operations
 from .batch9 import Batch9Operations
 from .drawcheck import DrawingCheckOperations
+from .layoutplan import LayoutPlanOperations
 from .specops import SpecOperations
 
 
@@ -45,7 +46,7 @@ class SolidWorksAutomation(_BaseAutomation, DocumentOperations,
                            ModelingOperations2, DrawingOperations2,
                            GeometryOperations, PolishOperations, Batch5Operations,
                            Batch6Operations, Batch7Operations, Batch8Operations, Batch9Operations,
-                           DrawingCheckOperations, SpecOperations):
+                           DrawingCheckOperations, LayoutPlanOperations, SpecOperations):
     """
     Complete SolidWorks automation class
     

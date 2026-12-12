@@ -1059,6 +1059,11 @@ async def list_tools() -> list[Tool]:
             inputSchema={'type': 'object', 'properties': {'passes': {'type': 'integer'}, 'render': {'type': 'boolean'}, 'output_path': {'type': 'string'}, 'budget_s': {'type': 'number', 'default': 120, 'description': 'Stop trying moves after this many seconds and report what is left'}}, 'required': []}
         ),
         Tool(
+            name='plan_annotation_layout',
+            description="Plan the active sheet's annotation layout offline, a feature at a time: a hole's size callout and the dimensions that locate it are placed together as one group. For each group, candidate spots (each side of the view, rows further out, outside the view, the spots fix_drawing tries) are scored with the rule check's penalty on a snapshot of the sheet, and the lowest is kept; stacked rows are reordered shortest nearest the part with the style's row spacing. Returns the plan (penalty before and after, groups, rows, moves) and suggests another sheet only when no spot fits a group. Nothing moves unless apply=true; then only the plan's moves are sent, the sheet is checked again, and every move is undone if the drawing got worse.",
+            inputSchema={'type': 'object', 'properties': {'apply': {'type': 'boolean', 'default': False, 'description': 'Send the plan to SolidWorks (default false: plan only)'}, 'passes': {'type': 'integer', 'default': 2, 'description': 'Rounds of group placement'}, 'snapshot_path': {'type': 'string', 'description': 'Also save the sheet snapshot (solidworks-mcp/layout@1) to this .json file, to plan it again offline'}, 'first_row_mm': {'type': 'number', 'description': 'First dimension row from the part, sheet mm (default: house style)'}, 'row_gap_mm': {'type': 'number', 'description': 'Gap between dimension rows, sheet mm (default: house style)'}}, 'required': []}
+        ),
+        Tool(
             name='check_flat_dxf',
             description='Check a sheet-metal flat-pattern DXF file the way a cutting shop reads it. Needs no SolidWorks. Reports whether the outline is one closed loop (and where it is open), its size, the cutouts inside it (round holes with centre and diameter, other shapes), bend lines on the bend layer and straight lines across the blank on another layer (a shop would cut them), the file units, and with expected values: wrong cutout or bend counts, missing or extra holes, a blank that is mirrored (holes only match mirrored) or turned, and a 25.4x / 10x / 1000x unit-scale mix-up. Positions are mm from the lower-left corner of the outline.',
             inputSchema={'type': 'object', 'properties': {'filepath': {'type': 'string', 'description': 'Full path of the .dxf file.'}, 'expect': {'description': 'Optional expected values in mm: an object, its JSON text, or a .json path. Keys: width, height, cutouts, holes [{x, y, d}] from the lower-left corner, bend_lines (count), bend_layer (exact layer name; default any layer whose name contains BEND), units (mm or inch, what the file header should say), tol (default 0.1).'}, 'unit': {'type': 'string', 'enum': ['mm', 'inch'], 'description': 'How to read a file that does not say its units (default mm).'}}, 'required': ['filepath']}
@@ -1370,7 +1375,7 @@ async def _call_tool_inner(name: str, arguments: dict) -> list[TextContent]:
         elif name in ['crop_view', 'list_layers', 'create_layer', 'set_layer', 'set_view_exploded']:
             result = getattr(sw_automation, name)(**(arguments or {}))
 
-        elif name in ['check_drawing', 'fix_drawing']:
+        elif name in ['check_drawing', 'fix_drawing', 'plan_annotation_layout']:
             result = getattr(sw_automation, name)(**(arguments or {}))
 
         elif name == "check_flat_dxf":

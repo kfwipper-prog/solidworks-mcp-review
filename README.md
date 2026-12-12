@@ -11,7 +11,7 @@ This is an extended fork of [alisamsam/solidworks-mcp](https://github.com/alisam
 by Samsaam Ali Baig. The original server (22 tools: documents, sketches, extrudes, fillets) is
 the foundation; this fork adds over 100 more tools for real engineering work: production drawings,
 Hole Wizard, design-for-manufacturing checks, weldment tube frames, assemblies with fasteners
-and BOMs, sheet metal, sweeps and lofts, GD&T, model inspection and cleanup. **174 tools in total.**
+and BOMs, sheet metal, sweeps and lofts, GD&T, model inspection and cleanup. **175 tools in total.**
 
 > The additions in this fork were developed and tested on **SolidWorks 2026** (Windows 11).
 > Older versions may work but haven't been tested.
@@ -64,6 +64,7 @@ Example prompts:
 | **Feature tree** | `reorder_feature`, `create_feature_folder`, `set_rollback`, `cut_offset_pocket`, `delete_face`, `full_round_fillet`, `set_appearance` | Reorder, group and roll back features; pockets that follow a face outline; remove holes/fillets by deleting faces; full-round fillets; colours |
 | **Bodies, assemblies, configurations** | `delete_body`, `move_copy_body`, `list_mates`, `move_component`, `delete_configuration`, `pack_and_go` | Move/copy/delete bodies, read mates, place components by coordinates and angles, copy an assembly with all its files |
 | **Assembly layout** | `linear_pattern_components`, `circular_pattern_components`, `mirror_components`, `explode_assembly`, `set_assembly_exploded` | Linear and circular component patterns, mirrored copies, exploded views with explode/collapse |
+| **Drawing layout** | `plan_annotation_layout` | Places each hole's size callout and location dimensions together as one group, scored offline on a snapshot of the sheet; stacked rows shortest nearest the part; only the winning plan is sent to SolidWorks, and undone if the sheet got worse |
 | **Drawing housekeeping** | `crop_view`, `list_layers`, `create_layer`, `set_layer`, `set_view_exploded` | Crop views, coloured layers for dimensions or notes, exploded assembly drawing views |
 | **Drawing editing** | `set_view_scale`, `set_view_display_mode`, `add_projected_view`, `delete_view`, `add_ordinate_dimensions`, `list_tables`, `set_table_cell`, `edit_drawing_note`, `list_sheets`, `rename_sheet` | View scale and style, projected views, ordinate dimensions, edit BOM/hole/revision table cells and notes, sheets |
 | **Features** | `revolve_sketch`, `shell`, `linear_pattern_features`, `circular_pattern_features`, `mirror_features`, `create_ref_plane`, `create_axis`, `select_geometry`, `set_material`, `export_file`, `delete_feature` | Everyday modeling operations; export STEP/STL/IGES/Parasolid/3MF/PDF/DXF |
@@ -183,6 +184,7 @@ solidworks-mcp/
 │   │   ├── extended.py           # patterns, revolve, shell, mates, materials, export
 │   │   ├── drawing.py            # drawing editing tools
 │   │   ├── partdrawing.py        # automatic detailed part drawings
+│   │   ├── layoutplan.py         # annotation layout planned offline, a feature at a time
 │   │   ├── asmdrawing.py         # assembly drawings with BOM and balloons
 │   │   ├── holes.py              # Hole Wizard
 │   │   ├── dfm.py                # design-for-manufacturing checks

@@ -115,6 +115,8 @@ that is modelled.
 
 ## Suggested next steps (not done here)
 
+The grouped planner and the sheet exporter are now built: see [LAYOUT_PLAN.md](LAYOUT_PLAN.md).
+
 * Add `lines_cross` to the live loop's movable kinds and score a candidate on every problem it
   changes (the `single` cost). This is the larger, cheaper change.
 * Capture real snapshots: a small exporter that writes `solidworks-mcp/layout@1` from

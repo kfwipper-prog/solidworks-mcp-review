@@ -20,7 +20,7 @@ Start with `create_new_part` or open a separately named copy. An existing open u
 
 Give `create_detailed_drawing` the saved model path. Specify the drawing template, title properties and revision as appropriate. The template determines displayed units. On a split drawing, compare the returned sheet summary with `list_sheets`. Activate each sheet with `activate_sheet`, inspect `list_drawing_items`, and review the render at print size. Check the feature each callout points to, hole-table tags, thread class and depth, scale, border and continuation-sheet identification.
 
-Use `fix_drawing` for layout and center marks. Then call `check_drawing(final=True)` with each sheet active. Interpret local missing-feature warnings against the entire drawing, since a location or size can be specified on a different sheet. Review the PDF after exporting to a new path. For the example plate, verify that both holes are identified, their diameter is 6 mm through, and both coordinates resolve to the intended edges.
+Use `fix_drawing` for layout and center marks. On a crowded sheet, call `plan_annotation_layout` first to see a grouped placement plan, then `plan_annotation_layout(apply=true)` to move only what it plans (see [LAYOUT_PLAN.md](LAYOUT_PLAN.md)). Then call `check_drawing(final=True)` with each sheet active. Interpret local missing-feature warnings against the entire drawing, since a location or size can be specified on a different sheet. Review the PDF after exporting to a new path. For the example plate, verify that both holes are identified, their diameter is 6 mm through, and both coordinates resolve to the intended edges.
 
 ## Work offline
 
