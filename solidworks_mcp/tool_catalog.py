@@ -84,7 +84,7 @@ GROUPS: Dict[str, List[str]] = {
         "add_gtol", "add_datum_tag", "add_surface_finish", "add_weld_symbol",
     ],
     "Check": [
-        "check_drawing", "fix_drawing", "dfm_check", "check_printability", "compare_to_mesh",
+        "check_drawing", "fix_drawing", "dfm_check", "compare_to_mesh",
         "check_fully_defined", "check_interference", "check_clearance", "measure_distance",
         "plan_part", "verify_against_spec", "check_flat_dxf",
     ],
@@ -478,9 +478,6 @@ TOOL_PROPS: Dict[str, Dict[str, str]] = {
     "list_edges": {"kind": "[line, circle, other]. Default: all.", "limit": "Most edges to return."},
     "select_by_id": {"id": "Id from list_faces, list_edges or find_face.",
                      "mark": "Selection mark for features that need marked selections (0 = none)."},
-    "check_printability": {"up": "Build direction: [+x, -x, +y, -y, +z, -z].",
-                           "overhang_deg": "Overhang limit in degrees from vertical.",
-                           "bed_mm": "Build volume [x, y, z] in mm (optional)."},
     "compare_to_mesh": {"stl_path": "Full path of the .STL file.",
                         "stl_unit": "Unit the STL was written in: mm, inch or m.",
                         "samples": "Mesh points sampled for the deviation.",

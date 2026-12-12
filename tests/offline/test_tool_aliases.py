@@ -95,8 +95,9 @@ def test_fixed_and_renamed_arguments_exist_on_the_target():
     assert not bad, bad
 
 
-@pytest.mark.parametrize("old", sorted(ta.ALIASES))
+@pytest.mark.parametrize("old", sorted(o for o, a in ta.ALIASES.items() if a.adapt is None))
 def test_alias_runs_the_same_method_as_its_target(old, monkeypatch):
+    """Aliases with an `adapt` step change the arguments; each has its own test."""
     a = ta.ALIASES[old]
     args = _sample_args(a.target)
     old_args = {k: v for k, v in args.items() if k not in a.fixed}
@@ -145,7 +146,8 @@ def test_aliases_are_listed_when_asked(monkeypatch):
         props = t.inputSchema.get("properties", {})
         assert not set(a.fixed) & set(props)
         back = {new: o for o, new in a.renamed_args.items()}
-        assert set(props) == {back.get(k, k) for k in target.inputSchema.get("properties", {})} - set(a.fixed)
+        want = {back.get(k, k) for k in target.inputSchema.get("properties", {})} - set(a.fixed)
+        assert set(props) == want | set(a.old_props)
         assert set(t.inputSchema.get("required", [])) <= set(props)
     # the listed tools themselves are unchanged
     assert [x for x in tools if x.name not in ta.ALIASES] == TOOLS

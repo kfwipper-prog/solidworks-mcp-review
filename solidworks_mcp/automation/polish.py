@@ -4,8 +4,9 @@ Self-test, 3D-print checks and mesh comparison (SolidWorks 2026)
 - self_test: proves the whole chain works (connection, template, sketch, extrude, mass
   properties) on a throw-away part, then closes ONLY that part and returns to the document that
   was active before. Nothing else is touched.
-- check_printability: overhangs that need support, bed contact, height and fit for a build
-  direction, from the part's tessellation.
+- _printability_data: overhangs that need support, bed contact, height and fit for a build
+  direction, from the part's tessellation. dfm_check(process="fdm") reports it; the old
+  check_printability tool is an alias of that (tool_aliases.py).
 - compare_to_mesh: how far an STL (scan, export, supplier mesh) is from the active part: volume and
   size of each, and the deviation of mesh points from the part's faces.
 
@@ -140,47 +141,61 @@ class PolishOperations:
                 idx += 1
         return out
 
+    def _printability_data(self, doc, up: str = "+z", overhang_deg: float = 45.0,
+                           bed_mm: List[float] = None):
+        """Tessellation-based print check for build direction `up`: downward faces leaning past
+        overhang_deg from vertical need support (flat and curved faces alike), bed contact area,
+        height, size along X/Y/Z and, with bed_mm, whether that size fits. None if there is no solid
+        body. Raises ValueError for a bad `up` or angle. dfm_check(process="fdm") adds this block."""
+        u = _UP.get((up or "+z").lower())
+        if u is None or not 0 < overhang_deg < 90:
+            raise ValueError("up: +x..-z; overhang_deg between 0 and 90")
+        tris = self._pol_triangles(doc)
+        if not tris:
+            return None
+        heights = [_dot(p, u) for t in tris for p in t[1:4]]
+        floor, top = min(heights), max(heights)
+        limit = math.sin(math.radians(overhang_deg))
+        down = [-x for x in u]
+        over, bed, faces = 0.0, 0.0, {}
+        for fi, a, b, c, n in tris:
+            ar = _area(a, b, c)
+            d = _dot(n, down)
+            on_bed = max(_dot(p, u) for p in (a, b, c)) - floor < 0.01
+            if on_bed and d > 0.999:
+                bed += ar
+            elif d > limit:
+                over += ar
+                faces[fi] = faces.get(fi, 0.0) + ar
+        lo = [min(t[k][i] for t in tris for k in (1, 2, 3)) for i in range(3)]
+        hi = [max(t[k][i] for t in tris for k in (1, 2, 3)) for i in range(3)]
+        size = [round(hi[i] - lo[i], 3) for i in range(3)]
+        data = {"up": up.lower(), "height_mm": round(top - floor, 3), "size_mm": size,
+                "bed_contact_mm2": round(bed, 2), "overhang_mm2": round(over, 2),
+                "support_faces": [{"face": k, "area_mm2": round(v, 2)} for k, v in sorted(faces.items())],
+                "needs_support": over > 0.5}
+        if bed_mm:
+            data["fits_bed"] = all(size[i] <= bed_mm[i] for i in range(3))
+        return data
+
     def check_printability(self, up: str = "+z", overhang_deg: float = 45.0, bed_mm: List[float] = None) -> Dict:
-        """3D-print check for build direction `up` (+x..-z): downward faces leaning past overhang_deg
-        from vertical need support (area and faces listed); bed contact area; size along each axis
-        and, with bed_mm [x, y, z], whether it fits."""
+        """Old tool, now part of dfm_check(process="fdm") (tool_aliases.py). Kept as a method for
+        tests/live: 3D-print check for build direction `up` (+x..-z)."""
         try:
             doc, err = self.get_active_doc()
             if err:
                 return err
             if doc.GetType != 1:
                 return self._result(False, "Active document is not a part", SwErrors.swInvalidInput)
-            u = _UP.get((up or "+z").lower())
-            if u is None or not 0 < overhang_deg < 90:
-                return self._result(False, "up: +x..-z; overhang_deg between 0 and 90", SwErrors.swInvalidInput)
-            tris = self._pol_triangles(doc)
-            if not tris:
+            try:
+                data = self._printability_data(doc, up, overhang_deg, bed_mm)
+            except ValueError as ve:
+                return self._result(False, str(ve), SwErrors.swInvalidInput)
+            if data is None:
                 return self._result(False, "No solid body", SwErrors.swInvalidInput)
-            heights = [_dot(p, u) for t in tris for p in t[1:4]]
-            floor, top = min(heights), max(heights)
-            limit = math.sin(math.radians(overhang_deg))
-            down = [-x for x in u]
-            over, bed, faces = 0.0, 0.0, {}
-            for fi, a, b, c, n in tris:
-                ar = _area(a, b, c)
-                d = _dot(n, down)
-                on_bed = max(_dot(p, u) for p in (a, b, c)) - floor < 0.01
-                if on_bed and d > 0.999:
-                    bed += ar
-                elif d > limit:
-                    over += ar
-                    faces[fi] = faces.get(fi, 0.0) + ar
-            lo = [min(t[k][i] for t in tris for k in (1, 2, 3)) for i in range(3)]
-            hi = [max(t[k][i] for t in tris for k in (1, 2, 3)) for i in range(3)]
-            size = [round(hi[i] - lo[i], 3) for i in range(3)]
-            data = {"up": up, "height_mm": round(top - floor, 3), "size_mm": size,
-                    "bed_contact_mm2": round(bed, 2), "overhang_mm2": round(over, 2),
-                    "support_faces": [{"face": k, "area_mm2": round(v, 2)} for k, v in sorted(faces.items())],
-                    "needs_support": over > 0.5}
-            if bed_mm:
-                data["fits_bed"] = all(size[i] <= bed_mm[i] for i in range(3))
-            msg = (f"Needs support under {round(over, 1)} mm^2" if data["needs_support"] else "No support needed") + \
-                  f"; {round(bed, 1)} mm^2 on the bed"
+            data["up"] = up
+            msg = (f"Needs support under {data['overhang_mm2']:.1f} mm^2" if data["needs_support"]
+                   else "No support needed") + f"; {data['bed_contact_mm2']:.1f} mm^2 on the bed"
             return self._result(True, msg, SwErrors.swSuccess, data)
         except Exception as e:
             logger.error(f"printability error: {e}\n{traceback.format_exc()}")

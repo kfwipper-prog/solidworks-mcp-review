@@ -19,7 +19,7 @@ from __future__ import annotations
 import copy
 import os
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 
 @dataclass(frozen=True)
@@ -27,6 +27,28 @@ class Alias:
     target: str                                               # the tool the old name now calls
     fixed: Dict[str, Any] = field(default_factory=dict)       # arguments a merge sets for the old name
     renamed_args: Dict[str, str] = field(default_factory=dict)  # old argument name -> new name
+    # for a merge whose old arguments don't map one to one: turns the old call's arguments into the
+    # target's (after renamed_args and fixed), and the old arguments' schema for the listed alias
+    adapt: Optional[Callable[[dict], dict]] = None
+    old_props: Dict[str, Any] = field(default_factory=dict)
+
+
+def _printability_args(args: dict) -> dict:
+    """check_printability(up, overhang_deg, bed_mm) -> dfm_check(process="fdm", ...). The old tool
+    printed +z unless told otherwise and selected nothing in SolidWorks, so those stay the defaults."""
+    out = dict(args)
+    params = dict(out.pop("params", None) or {})
+    up = out.pop("up", None)
+    out.setdefault("build_direction", str(up if up is not None else "+z").strip().upper())
+    if "overhang_deg" in out:
+        params["overhang_deg"] = out.pop("overhang_deg")
+    bed = out.pop("bed_mm", None)
+    if bed:
+        params["build_volume_mm"] = list(bed)
+    if params:
+        out["params"] = params
+    out.setdefault("highlight", False)
+    return out
 
 
 ALIASES: Dict[str, Alias] = {
@@ -37,6 +59,14 @@ ALIASES: Dict[str, Alias] = {
     "add_hole": Alias("add_custom_hole"),                       # vs hole_wizard's standard holes
     # merges (issue #8)
     "describe_features": Alias("list_features", fixed={"detail": "full"}),
+    "check_printability": Alias(
+        "dfm_check", fixed={"process": "fdm"}, adapt=_printability_args,
+        old_props={"up": {"type": "string", "default": "+z",
+                          "description": "Build direction: [+x, -x, +y, -y, +z, -z]."},
+                   "overhang_deg": {"type": "number", "default": 45,
+                                    "description": "Faces leaning further than this from vertical need support."},
+                   "bed_mm": {"type": "array", "items": {"type": "number"},
+                              "description": "Printer bed [x, y, z] in mm; adds fits_bed."}}),
 }
 
 
@@ -53,6 +83,8 @@ def resolve(name: str, arguments: Optional[dict]) -> Tuple[str, dict, Optional[s
         raise ValueError(f"'{name}' always uses {', '.join(f'{k}={a.fixed[k]!r}' for k in clash)}; "
                          f"call '{a.target}' to choose {', '.join(clash)}.")
     out.update(a.fixed)
+    if a.adapt is not None:
+        out = a.adapt(out)
     note = f"Note: '{name}' is now called '{a.target}'. The old name still works."
     return a.target, out, note
 
@@ -74,6 +106,7 @@ def alias_tools(tools: List[Any]) -> List[Any]:
         schema = copy.deepcopy(t.inputSchema)
         back = {new: o for o, new in a.renamed_args.items()}
         props = {back.get(k, k): v for k, v in schema.get("properties", {}).items() if k not in a.fixed}
+        props.update(copy.deepcopy(a.old_props))
         schema["properties"] = props
         if "required" in schema:
             schema["required"] = [back.get(r, r) for r in schema["required"] if r not in a.fixed]
