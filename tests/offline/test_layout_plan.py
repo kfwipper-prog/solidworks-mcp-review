@@ -335,3 +335,85 @@ def test_the_report_renders():
     study = [{"id": "x", "start": 4, "live": 2, "cluster+": 0, "plan": 0}]
     md = R.render([(snap, R.run(snap))], study)
     assert "SYNTHETIC" in md and "| ctc04_standin | 10 (10) |" in md and "| 4 | 2 | 0 | 0 |" in md
+
+
+# ---------------------------------------------------------------------------- saved sheets and the live test
+def test_report_replays_saved_sheets(tmp_path):
+    for mk in (P.ctc04_standin, P.plate_dims):
+        assert Live(mk()).plan_annotation_layout(snapshot_path=str(tmp_path / f"{mk.__name__}.json"))["success"]
+    rows = R.captured_rows(str(tmp_path))
+    assert [n for n, _, _ in rows] == ["ctc04_standin", "plate_dims"]
+    assert all(s["synthetic"] is False for _, s, _ in rows)
+    md = R.render_captured(rows, "saved")
+    assert "| ctc04_standin | 10 (10) |" in md and "| **total** | 54 |" in md
+    assert "no *.json" in R.render_captured(R.captured_rows(str(tmp_path / "empty")), "empty")
+
+
+def test_report_cli_snapshot_mode(tmp_path, capsys):
+    Live(P.ctc04_standin()).plan_annotation_layout(snapshot_path=str(tmp_path / "a.json"))
+    out = tmp_path / "r.md"
+    assert R.main(["--snapshots", str(tmp_path), "-o", str(out)]) == 0
+    assert "| a | 10 (10) |" in out.read_text(encoding="utf-8")
+
+
+def _live_module():
+    import importlib.util
+    from pathlib import Path
+    p = Path(__file__).resolve().parents[1] / "live" / "test_layout_plan_live.py"
+    spec = importlib.util.spec_from_file_location("layout_plan_live", p)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+class _FakeScratch:
+    """Just enough of tests/live/conftest.py's Scratch to run the live test on a stand-in sheet."""
+
+    def __init__(self, snap):
+        lv = Live(snap)
+        lv.create_detailed_drawing = lambda part: {"success": True, "message": "stand-in"}
+        lv.list_sheets = lambda: {"success": True, "data": {"sheets": ["Sheet1"], "active": "Sheet1"}}
+        lv.activate_sheet = lambda name: {"success": name == "Sheet1", "message": name, "data": {}}
+        self.a = lv
+
+    def open_copy(self, src):
+        return "part"
+
+    def _note_new_docs(self):
+        pass
+
+    @property
+    def doc(self):
+        return self.a._active_drawing()[0]
+
+    def do(self, method, *args, **kwargs):
+        r = getattr(self.a, method)(*args, **kwargs)
+        assert r.get("success"), r.get("message")
+        return r
+
+    def data(self, method, *args, **kwargs):
+        return self.do(method, *args, **kwargs).get("data", {})
+
+
+def test_live_layout_test_runs_on_a_stand_in(tmp_path, monkeypatch):
+    mod = _live_module()
+    monkeypatch.setattr(mod, "_file", lambda key: "part.SLDPRT")
+    out = tmp_path / "run"
+    out.mkdir()
+    fake = _FakeScratch(P.ctc05_standin())
+    mod.test_layout_plan_on_nist_drawing(fake, out, "ctc_05")
+    rec = json.loads((tmp_path / "layout_plan_scores.json").read_text())["ctc_05"]
+    sheet = rec["sheets"][0]
+    assert (sheet["plan_before"], sheet["plan_after"], sheet["applied"], sheet["undone"]) == (27, 2, True, False)
+    assert sheet["measured"]["after"]["penalty"] == 2
+    assert rec["accept_after"] < rec["accept_before"]
+    saved = LP.load_snapshot(str(tmp_path / "layout_snapshots" / "ctc_05_Sheet1.json"))
+    assert LP.plan_layout(saved)["after"]["penalty"] == 2
+    assert fake.a.counter["set_position"] == 14
+
+
+def test_live_layout_test_skips_missing_parts(tmp_path, monkeypatch):
+    mod = _live_module()
+    monkeypatch.setattr(mod, "_file", lambda key: None)
+    with pytest.raises(pytest.skip.Exception):
+        mod.test_layout_plan_on_nist_drawing(None, tmp_path, "ctc_04")

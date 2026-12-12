@@ -1002,8 +1002,8 @@ class LayoutPlanOperations:
                 return self._result(False, f"Could not apply the plan ({e}); the moves made were undone",
                                     int(SwErrors.swUnknownError), data=data)
             score2, issues2 = self._dc_issues(drw)[:2]
-            real = {"before": {"score": score, "penalty": rule_penalty(issues)},
-                    "after": {"score": score2, "penalty": rule_penalty(issues2)}}
+            real = {"before": {"score": score, "penalty": rule_penalty(issues), "accept_penalty": pen(issues)},
+                    "after": {"score": score2, "penalty": rule_penalty(issues2), "accept_penalty": pen(issues2)}}
             data["measured"] = real
             if pen(issues2) > pen(issues) + 1e-9:
                 for n, p in original.items():

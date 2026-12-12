@@ -77,6 +77,21 @@ strategy reaches 0 there, because it does not hold the style's row spacing.
 Run `python -m research.plan_report` to rebuild these tables. The snapshots are in
 `research/layouts/plan/`, made by `python -m research.plan_fixtures`.
 
+## Running it on the real drawings
+
+`tests/live/test_layout_plan_live.py` does the live part in one run. For CTC-05 and CTC-04 it makes the
+detailed drawing, then on every sheet it plans, saves the sheet as a snapshot, checks that planning moved
+nothing, and applies the plan. It records the penalties that SolidWorks measured in
+`test_output/layout_plan_scores.json` and saves the sheets in `test_output/layout_snapshots/`.
+
+```
+python scripts/run_live_tests.py test_layout_plan_live
+python -m research.plan_report --snapshots test_output/layout_snapshots
+```
+
+The second command replays the saved sheets offline with the same columns as the table above (start, fix
+loop, rows only, clusters only, plan). The saved sheets can also become offline test cases.
+
 ## Needs a live SolidWorks check
 
 - The sheet export: text boxes, line ends and which line is a leader, extension or dimension line on
