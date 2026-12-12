@@ -62,6 +62,7 @@ The `solidworks` MCP server drives SolidWorks on the user's Windows PC. It works
 - `hole_wizard` is the default for any standard hole (tapped, clearance, counterbore, countersink, drill sizes); locations are exact [x, y, z] model coordinates in mm on one flat face. `add_hole` only for non-standard diameters.
 - Verify geometry numerically with `get_mass_properties` against a hand calculation, and visually with `capture_view`, before reporting success.
 - `export_file`: STEP, STL, IGS, X_T, 3MF; PDF/DXF for drawings.
+- After exporting a sheet-metal flat pattern to DXF, run `check_flat_dxf` on the file with the expected blank size, hole positions and bend count: it catches an open outline, bend lines on the cut layer, a mirrored blank and inch/mm scale mix-ups before the file goes to a shop.
 
 ## Assemblies
 - `insert_component` places the part's bounding-box centre at x,y,z; `add_mate` picks faces by points in each part's own coordinates.

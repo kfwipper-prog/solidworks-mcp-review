@@ -86,7 +86,7 @@ GROUPS: Dict[str, List[str]] = {
     "Check": [
         "check_drawing", "fix_drawing", "dfm_check", "check_printability", "compare_to_mesh",
         "check_fully_defined", "check_interference", "check_clearance", "measure_distance",
-        "plan_part", "verify_against_spec",
+        "plan_part", "verify_against_spec", "check_flat_dxf",
     ],
     "Export": ["export_file", "export_pack"],
 }
